@@ -486,7 +486,7 @@ PAGES.long = async (arg) => {
   main.innerHTML = `<div class="a-title"><div><h1>중장기 차량</h1><p class="desc">'차량 등록'을 누르고 차량번호를 넣으면 차량이 만들어집니다. 사진 · 이용금액 · 옵션을 넣고 '홈페이지 노출'을 켜면 중장기 목록에 나옵니다.</p></div><button class="btn btn-red btn-sm" id="newCar">+ 차량 등록</button></div>
 <div class="box scroll-x"><table class="a-table" style="min-width:860px"><thead><tr><th>사진</th><th>차량</th><th>차량번호</th><th class="num">사진</th><th class="num">대표 월 렌트료</th><th>출고여부</th><th>노출</th></tr></thead>
 <tbody>${items.length ? items.map((v) => `<tr class="click ${+arg === v.id ? 'sel' : ''}" data-id="${v.id}"><td>${v.photo ? `<img class="thumb" src="${esc(v.photo)}" alt="">` : '<span class="thumb empty">사진 없음</span>'}</td>
-<td><strong>${esc(v.name)}</strong><br><span class="hint">${[v.maker, v.model_group, v.year ? v.year + '년식' : '', v.km ? won(v.km) + 'km' : ''].filter(Boolean).map(esc).join(' · ')}</span></td>
+<td>${v.kind === 'new' ? '<span class="red" style="font-size:12px;font-weight:600">[신차] </span>' : ''}<strong>${esc(v.name)}</strong><br><span class="hint">${[v.maker, v.model_group, v.year ? v.year + '년식' : '', v.km ? won(v.km) + 'km' : ''].filter(Boolean).map(esc).join(' · ')}</span></td>
 <td>${esc(v.plate || '-')}</td><td class="num">${v.photo_n}</td><td class="num">${v.price_mode === 'quote' ? (v.acq_cost ? '견적형' : '<span class="red">견적형 · 취득원가 미입력</span>') : v.main_monthly ? won(v.main_monthly) + '원' : v.plan_n ? '-' : '<span class="red">미입력</span>'}</td>
 <td>${esc(LONG_STATUS[v.status] || v.status)}</td><td><button type="button" class="sw" role="switch" aria-checked="${v.visible ? 'true' : 'false'}" data-vis="${v.id}" aria-label="${esc(v.name)} 홈페이지 노출"><span class="sw-knob"></span><span class="sw-txt">${v.visible ? 'ON' : 'OFF'}</span></button></td></tr>`).join('') : '<tr><td colspan="7" class="muted" style="padding:40px;text-align:center">등록된 차량이 없습니다. \'+ 차량 등록\'을 눌러 시작하세요.</td></tr>'}</tbody></table></div>
 <div id="detail"></div>`;
@@ -662,6 +662,7 @@ ${inp('t_dedNote', t.dedNote, '예: 수입차 및 렌트비 100만원 이상 차
 <label class="field">사고 이력 요약${inp('v_accident', v.accident, '무사고')}</label>
 <label class="field">차량 현 위치 · 인수${inp('v_pickup', v.pickup, '본점 · 탁송 가능')}</label>
 <label class="field">출고 안내${inp('v_avail_note', v.avail_note, '예: 11월 중순 반납 예정')}</label>
+<label class="field">구분 (노출 페이지)<select class="select" id="v_kind">${opts([['used', '중고 — 중고장기렌트'], ['new', '신차 — 신차장기렌트 즉시출고']], v.kind === 'new' ? 'new' : 'used')}</select></label>
 <label class="field">차량번호 고객 공개<select class="select" id="v_show_plate">${opts([[0, '숨김'], [1, '공개']], v.show_plate ? 1 : 0)}</select></label>
 </div>
 <label class="field" style="margin-top:10px">사양 설명<textarea class="textarea" id="v_spec_text" rows="3">${esc(v.spec_text || '')}</textarea></label>
@@ -738,7 +739,7 @@ ${inp('t_dedNote', t.dedNote, '예: 수입차 및 렌트비 100만원 이상 차
         driverPerson: $('#t_driverPerson').value, driverCorp: $('#t_driverCorp').value,
       },
       car_value: num('#v_car_value'), new_price: num('#v_new_price'), accident: $('#v_accident').value, pickup: $('#v_pickup').value, avail_note: $('#v_avail_note').value,
-      show_plate: $('#v_show_plate').value === '1', spec_text: $('#v_spec_text').value, usage_history: getUsage(), repair_history: getRepair(),
+      show_plate: $('#v_show_plate').value === '1', kind: $('#v_kind').value, spec_text: $('#v_spec_text').value, usage_history: getUsage(), repair_history: getRepair(),
       visible, badge: v.badge || '즉시출고',
       price_mode: quoteMode ? 'quote' : 'table', acq_cost: num('#v_acq_cost'), rv_rates: rvRates(),
     };

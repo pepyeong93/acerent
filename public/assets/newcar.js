@@ -1,6 +1,13 @@
 import { api, $, initLayout, setBusy, trackConversion } from './common.js';
+import { mountCarList } from './carlist.js';
 
 initLayout();
+
+// 즉시출고 신차 (관리자에서 구분 '신차'로 둔 차량). 없으면 목록 영역을 숨기고 견적문의만 보여 줌
+mountCarList({
+  kind: 'new', grid: '#ncGrid', count: '#ncCount', sort: '#ncSort', empty: '즉시출고 신차를 준비 중입니다.',
+  onLoad: (list) => { $('#ncCars').hidden = !list.length; $('#quoteTitle').textContent = list.length ? '그 외 차종 견적문의' : '견적 신청'; },
+});
 
 // 신차장기렌트 견적 신청 (예전 장기렌트 · 법인렌트 견적을 하나로)
 //   구분: 개인 · 개인사업자 · 법인. 개인은 상호 · 사업자번호를 숨기고 '중장기 신청(person)'으로,

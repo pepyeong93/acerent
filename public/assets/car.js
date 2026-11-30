@@ -25,7 +25,13 @@ const USED = !!(data.used && data.used.terms && data.used.terms.length);
 const cv = v.car_value || 0;
 root.innerHTML = '';
 root.append($('#carTpl').content.cloneNode(true));
-document.title = `${v.name} 장기렌트 | 에이스렌터카`;
+document.title = `${v.name} ${v.kind === 'new' ? '신차' : ''}장기렌트 | 에이스렌터카`;
+if (v.kind === 'new') {
+  // 신차 즉시출고 차량: 상단 메뉴 강조 · 경로를 신차장기렌트로
+  $$('.gnb a[href="/long.html"].on').forEach((a) => { a.classList.remove('on'); a.removeAttribute('aria-current'); });
+  $$('.gnb a[href="/newcar.html"]').forEach((a) => { a.classList.add('on'); a.setAttribute('aria-current', 'page'); });
+  $$('.crumb a[href="/long.html"]').forEach((a) => { a.href = '/newcar.html'; a.textContent = '신차장기렌트'; });
+}
 const km = (n) => won(n) + 'km';
 const W = (n) => won(n) + '원';
 
@@ -404,7 +410,7 @@ $('#applyBtn').addEventListener('click', async () => {
 <tr><th scope="row">선납금</th><td>${W(r.prepayAmt)}</td></tr>
 <tr><th scope="row">월 대여료</th><td style="font-weight:700;color:var(--red)">${r.monthly ? W(r.monthly) + ' (부가세 포함)' : '상담'}</td></tr>
 </tbody></table>
-<div style="display:flex;justify-content:center;gap:10px;margin-top:22px"><a class="btn btn-lg" href="/long.html">다른 차량 보기</a><a class="btn btn-black btn-lg" href="/">메인으로</a></div></div>`;
+<div style="display:flex;justify-content:center;gap:10px;margin-top:22px"><a class="btn btn-lg" href="${v.kind === 'new' ? '/newcar.html' : '/long.html'}">다른 차량 보기</a><a class="btn btn-black btn-lg" href="/">메인으로</a></div></div>`;
     scrollTo({ top: 0, behavior: 'smooth' });
   } catch (e) {
     err.textContent = e.message;

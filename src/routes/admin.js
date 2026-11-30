@@ -366,7 +366,7 @@ export function registerAdmin(r) {
     new_price: 'i', tax_cut: 'i', displacement: 'i', int_color: 's40', show_plate: 'b', location: 's40', avail_note: 's100', spec_text: 's6000',
     added_options: rows({ name: 60, price: 'i' }), usage_history: rows({ kind: 30, period: 40, user: 40 }), repair_history: rows({ date: 20, detail: 200, cost: 'i' }),
     pricing: pricingField,
-    maker: 's20', model_group: 's40',
+    maker: 's20', model_group: 's40', kind: (v) => (v === 'new' ? 'new' : 'used'),
     price_mode: (v) => (v === 'quote' ? 'quote' : 'table'), acq_cost: 'i',
     rv_rates: (v) => JSON.stringify(usedRates(v && typeof v === 'object' ? v : {})),
     option_list: (v) => JSON.stringify((Array.isArray(v) ? v : []).filter((x) => ALL_OPTIONS.includes(x))),

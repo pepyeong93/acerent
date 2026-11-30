@@ -182,10 +182,12 @@ export function registerPublic(r) {
   });
 
   // 중장기: 노출 중인 차량 목록 (기간별 기준 월 렌트료 + 가격 조건)
-  r.get('/api/long', async ({ env }) => {
+  r.get('/api/long', async ({ env, request }) => {
+    // ?kind=new → 신차장기렌트 즉시출고 차량, 그 외 → 중고장기렌트 차량
+    const kind = new URL(request.url).searchParams.get('kind') === 'new' ? 'new' : 'used';
     const { results: vs } = await env.DB
-      .prepare(`SELECT * FROM long_vehicles WHERE visible = 1 AND status IN (${PUBLIC_STATUS.map(() => '?').join(',')}) ORDER BY sort, id DESC`)
-      .bind(...PUBLIC_STATUS)
+      .prepare(`SELECT * FROM long_vehicles WHERE visible = 1 AND kind = ? AND status IN (${PUBLIC_STATUS.map(() => '?').join(',')}) ORDER BY sort, id DESC`)
+      .bind(kind, ...PUBLIC_STATUS)
       .all();
     if (!vs.length) return json({ vehicles: [] });
     const ids = vs.map((v) => v.id);
