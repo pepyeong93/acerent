@@ -535,7 +535,7 @@ export function registerAdmin(r) {
   });
 
   // ── 설정 · 메일 ──────────────────────────────────────
-  const SETTING_KEYS = ['notify_email_1', 'notify_email_2', 'notify_kinds', 'site_phone', 'site_messenger', 'site_kakao_url', 'site_line_url', 'site_wechat_url', 'site_naver_wa', 'company_address', 'company_biz_no', 'company_ceo', 'short_min_age_note', 'review_notice', 'review_banned_words', 'review_approve_all'];
+  const SETTING_KEYS = ['notify_email_1', 'notify_email_2', 'notify_email_3', 'notify_kinds', 'site_phone', 'site_messenger', 'site_kakao_url', 'site_line_url', 'site_wechat_url', 'site_naver_wa', 'company_address', 'company_biz_no', 'company_ceo', 'short_min_age_note', 'review_notice', 'review_banned_words', 'review_approve_all'];
   r.get('/api/admin/settings', async ({ env }) => {
     const s = await getSettings(env.DB);
     return json({ settings: s, mailFrom: env.MAIL_FROM, erpEnabled: !!(env.ERP_API_BASE || '').trim() });
@@ -548,7 +548,7 @@ export function registerAdmin(r) {
       let v = b[k];
       if (k === 'notify_kinds') v = JSON.stringify(Array.isArray(v) ? v.map((x) => cleanText(x, 20)) : []);
       else v = cleanText(v, k.startsWith('review_') ? 1000 : 200);
-      if ((k === 'notify_email_1' || k === 'notify_email_2') && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw bad('이메일 주소 형식을 확인해 주세요.');
+      if (k.startsWith('notify_email_') && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw bad('이메일 주소 형식을 확인해 주세요.');
       stmts.push(env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, v));
     }
     if (stmts.length) await env.DB.batch(stmts);

@@ -1,4 +1,4 @@
-// 관리자 알림 메일: 설정된 수신 주소(최대 2곳)로 발송하고 mail_log 에 기록
+// 관리자 알림 메일: 설정된 수신 주소(최대 3곳)로 발송하고 mail_log 에 기록
 // Cloudflare Email Routing 에서 '인증된 수신 주소'로만 발송됩니다 (무료).
 import { EmailMessage } from 'cloudflare:email';
 import { esc, getSettings } from './util.js';
@@ -31,7 +31,7 @@ export async function notifyAdmins(env, { kind, refNo, subject, html }) {
     kinds = JSON.parse(s.notify_kinds || '[]');
   } catch {}
   if (kind !== '테스트' && !kinds.includes(kind)) return [];
-  const recipients = [s.notify_email_1, s.notify_email_2].map((x) => (x || '').trim()).filter(Boolean);
+  const recipients = [s.notify_email_1, s.notify_email_2, s.notify_email_3].map((x) => (x || '').trim()).filter(Boolean);
   const ids = [];
   for (const to of recipients) {
     const r = await env.DB

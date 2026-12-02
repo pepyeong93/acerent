@@ -1017,19 +1017,20 @@ PAGES.notify = async () => {
   const [{ settings: s, mailFrom }, { logs }] = await Promise.all([api('/api/admin/settings'), api('/api/admin/mail-log')]);
   const kinds = JSON.parse(s.notify_kinds || '[]');
   const ALL = ['단기 예약', '중장기 신청', '법인 견적', '1:1 문의', '이용후기', '견적 회원가입', '심사 요청', '광고 제안', '광고 리포트'];
-  main.innerHTML = `<div class="a-title"><div><h1>메일 알림 · 발송 기록</h1><p class="desc">예약 · 신청 · 문의가 들어오면 아래 두 주소로 동시에 메일이 가고, 모든 발송이 아래 기록에 남습니다.</p></div></div>
+  main.innerHTML = `<div class="a-title"><div><h1>메일 알림 · 발송 기록</h1><p class="desc">예약 · 신청 · 문의가 들어오면 아래 주소(최대 3곳)로 동시에 메일이 가고, 모든 발송이 아래 기록에 남습니다.</p></div></div>
 <div class="split"><div class="l box box-pad" style="display:flex;flex-direction:column;gap:14px">
 <h2 style="font-size:16px">수신 이메일</h2>
 <p class="hint" style="margin:0">Cloudflare Email Routing 에서 '대상 주소'로 인증한 주소만 받을 수 있습니다. 보내는 주소: <strong>${esc(mailFrom)}</strong></p>
 <label class="field">수신 이메일 1<input class="input" id="m1" type="email" value="${esc(s.notify_email_1)}"></label>
 <label class="field">수신 이메일 2<input class="input" id="m2" type="email" value="${esc(s.notify_email_2)}"></label>
+<label class="field">수신 이메일 3<input class="input" id="m3" type="email" value="${esc(s.notify_email_3)}"></label>
 <fieldset style="border:0;margin:0;padding:0"><legend class="small" style="font-weight:700;margin-bottom:4px">메일 보낼 항목</legend>${ALL.map((k) => `<label class="check"><input type="checkbox" class="mk" value="${k}" ${kinds.includes(k) ? 'checked' : ''}>${k}</label>`).join('')}</fieldset>
 <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn btn-sm" id="mTest">테스트 메일 보내기</button><button class="btn btn-red btn-sm" id="mSave">저장</button></div>
 <div id="mTestResult" class="small"></div></div>
 <div class="r box"><div class="box-head"><h2>발송 기록</h2><span class="hint">실패한 메일은 10분마다 최대 3번 다시 보냅니다</span></div>
 <div class="scroll-x"><table class="a-table" style="min-width:640px"><thead><tr><th>시각</th><th>항목</th><th>신청번호</th><th>받는 주소</th><th>결과</th><th></th></tr></thead>
 <tbody>${logs.length ? logs.map((l) => `<tr><td class="hint">${kst(l.created_at)}</td><td>${esc(l.kind)}</td><td>${esc(l.ref_no || '-')}</td><td>${esc(l.recipient)}</td><td>${l.status === 'sent' ? '<span class="st st-ok">발송 완료</span>' : `<span class="st st-wait">실패</span><br><span class="hint">${esc(l.error)} (${l.attempts}회)</span>`}</td><td style="white-space:nowrap"><button class="btn btn-xs" data-view="${l.id}">내용</button> ${l.status !== 'sent' ? `<button class="btn btn-xs btn-red" data-resend="${l.id}">다시 보내기</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="muted" style="padding:30px;text-align:center">발송 기록이 없습니다.</td></tr>'}</tbody></table></div></div></div>`;
-  const save = () => api('/api/admin/settings', { method: 'PUT', body: { notify_email_1: $('#m1').value.trim(), notify_email_2: $('#m2').value.trim(), notify_kinds: $$('.mk:checked').map((x) => x.value) } });
+  const save = () => api('/api/admin/settings', { method: 'PUT', body: { notify_email_1: $('#m1').value.trim(), notify_email_2: $('#m2').value.trim(), notify_email_3: $('#m3').value.trim(), notify_kinds: $$('.mk:checked').map((x) => x.value) } });
   $('#mSave').addEventListener('click', () => run(save, '저장했습니다.'));
   $('#mTest').addEventListener('click', async () => {
     await run(save);
