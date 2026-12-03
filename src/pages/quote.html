@@ -535,7 +535,7 @@ function update(){
   $('vehStatus').textContent=msg; $('vehStatus').className='status '+(tr?'ok':'bad');
   $('vehTag').textContent=tr?(v.model+' '+v.trim):'미선택';
   $('btnPdf').disabled=!tr||!S.P.some(p=>p.on); $('btnJpg').disabled=$('btnPdf').disabled;
-  $('priceBox').innerHTML = tr ? '<div><span>기본가격</span>'+won(C.base)+'</div><div><span>옵션</span>'+won(C.optSum)+'</div><div><span>추가금</span>'+won(C.extra)+'</div><div class="big"><span>차량가격</span>'+won(C.price)+'원</div><div><span>공급가액</span>'+won(C.price-C.vat)+'</div><div><span>세금</span>'+esc(tr[7])+(tr[6]?' · '+won(tr[6])+'cc':'')+' · 연 자동차세 '+won(C.yTax)+'</div><div><span>잔가그룹</span>'+esc(tr[9]||'미등록')+'</div>' : '';
+  $('priceBox').innerHTML = tr ? '<div><span>기본가격</span>'+won(C.base)+'</div><div><span>옵션</span>'+won(C.optSum)+'</div><div><span>추가금</span>'+won(C.extra)+'</div><div class="big"><span>차량가격</span>'+won(C.price)+'원</div><div><span>공급가액</span>'+won(C.price-C.vat)+'</div><div><span>세금</span>'+esc(tr[7])+(tr[6]?' · '+won(tr[6])+'cc':'')+' · 연 자동차세 '+won(C.yTax)+'</div><div><span>잔가그룹</span>'+esc(tr[9]||'미등록')+'</div>'+(C.disc?'<div><span>차량할인</span>−'+won(C.disc)+'</div>':'')+'<div class="big"><span>취득원가</span>'+won(C.acqCost)+'원</div>' : '';
   $('tintAmt').textContent=won(C.tintAmt);
   const ea=colorAdd(S.ext,'외장'), ia=colorAdd(S.int,'내장');
   $('colorNote').textContent = (ea||ia) ? '선택한 색상의 추가금 '+won((ea||0)+(ia||0))+'원이 있습니다. 색상·기타 추가금 칸에 반영되어 있는지 확인하세요.' : (DATA.C.some(c=>c[0]===v.model)?'색상 칸을 누르면 이 모델의 색상 목록이 나옵니다. 목록에 없는 이름도 직접 쓸 수 있습니다.':'');
