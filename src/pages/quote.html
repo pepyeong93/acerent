@@ -311,6 +311,8 @@ function prodList(){return (CFG&&Array.isArray(CFG.products)&&CFG.products.lengt
 // 납입방식은 상품구분으로 정해짐: 일반상품 = 후불, 저신용자상품 등 = 선불 (출고 시 1회차 렌트료 + 보증금)
 const PAY_PRE='선불 (출고시 1회차 렌트료 및 보증금납입)';
 function prodPrepaid(code){return prodOf(code).code!=='N'}
+// 상품별 납입방식: p.pay = 'pre'(선불) | 'post'(후불) | 비어 있으면 상품구분 기본값
+function payPre(p){return p.pay==='pre'?1:p.pay==='post'?0:(prodPrepaid(PROD)?1:0)}
 function prodOf(code){return prodList().find(p=>p.code===code)||prodList()[0]}
 function prodRate(code){const p=prodOf(code);return p.code==='N'?SET.rate:pnum(p.rate)}
 function prodIns(code){const p=prodOf(code);return p.code==='N'?SET.ins:pnum(p.insurance)}
@@ -321,14 +323,14 @@ function buildProdSel(){
   $('prodSel').innerHTML=list.map(p=>'<option value="'+esc(p.code)+'">'+esc(p.code)+' · '+esc(p.name)+'</option>').join('');
   $('prodSel').value=PROD;
   const p=prodOf(PROD);
-  $('prodInfo').textContent=!CFG?'견적 설정을 불러오는 중입니다.':p.code==='N'?'기본 설정의 금리 · 보험료 · 잔가표로 계산합니다. 납입방식은 후불입니다.':'견적 설정의 「'+p.name+'」 금리 '+pnum(p.rate)+'% · 보험료 '+won(pnum(p.insurance))+'원 · 상품 잔가표가 기본값입니다. 납입방식은 '+PAY_PRE+'입니다. (잔가 설정에서 이 상품 잔가표를 고칩니다)';
+  $('prodInfo').textContent=!CFG?'견적 설정을 불러오는 중입니다.':p.code==='N'?'기본 설정의 금리 · 보험료 · 잔가표로 계산합니다. 기본 납입방식은 후불이며 상품표에서 선불로 바꿀 수 있습니다.':'견적 설정의 「'+p.name+'」 금리 '+pnum(p.rate)+'% · 보험료 '+won(pnum(p.insurance))+'원 · 상품 잔가표가 기본값입니다. 기본 납입방식은 '+PAY_PRE+'이며 상품표에서 바꿀 수 있습니다. (잔가 설정에서 이 상품 잔가표를 고칩니다)';
 }
 function switchProd(code){
   if(code===PROD) return;
   const oldR=prodRate(PROD), oldI=prodIns(PROD);
   stashRv(); PROD=code; S.prod=code; loadRv();
   const nr=prodRate(code), ni=prodIns(code);
-  for(const p of S.P){ if(Math.abs(pnum(p.rate)-oldR)<1e-9) p.rate=String(nr); if(pnum(p.ins)===oldI) p.ins=ni; }
+  for(const p of S.P){ if(Math.abs(pnum(p.rate)-oldR)<1e-9) p.rate=String(nr); if(pnum(p.ins)===oldI) p.ins=ni; p.pay=''; }
   buildProdSel(); buildProdTable(); update();
 }
 const pnum=v=>{const x=parseFloat(String(v??'').replace(/[,%\s원]/g,''));return isFinite(x)?x:0};
@@ -454,7 +456,7 @@ function compute(){
     o.rvAmt=R(price/1.1*o.rv);
     o.rvAmtVat=R(price*o.rv);
     o.rate=num(p.rate)>=1?num(p.rate)/100:num(p.rate);
-    o.type=prodPrepaid(PROD)?1:0;
+    o.type=payPre(p);
     o.fin = (o.n===0||o.rv===0||price===0)?0:R(PMT(o.rate/12,o.n,-o.invest+o.pre11+o.dep,o.rvAmt-o.dep,o.type));
     o.ins=num(p.ins)+(curLim()?num(curLim().add):0); o.maint=num(p.mAmt); o.tax=c.mTax;
     o.supply=o.fin+o.tax+o.ins+o.maint;
@@ -503,7 +505,7 @@ function buildProdTable(){
       else if(type==='txt') cell='<input id="p'+i+k+'" class="num" data-p="'+i+'" data-k="'+k+'" value="'+esc(p[k])+'"><span class="sub" id="s'+i+k+'"></span>';
       else if(type==='money') cell='<input id="p'+i+k+'" class="num" inputmode="numeric" data-p="'+i+'" data-k="'+k+'" value="'+esc(won(p[k]))+'">';
       else if(type==='rv') cell='<div class="two"><input id="p'+i+'rvRate" class="num" placeholder="율" data-p="'+i+'" data-k="rvRate" value="'+esc(p.rvRate)+'"><input id="p'+i+'rvAmt" class="num" placeholder="금액" inputmode="numeric" data-p="'+i+'" data-k="rvAmt" value="'+esc(p.rvAmt?won(num(p.rvAmt)):'')+'"></div><span class="sub" id="s'+i+'rv"></span>';
-      else if(type==='pay') cell='<span class="sub" style="text-align:center;display:block">'+(prodPrepaid(PROD)?PAY_PRE:'후불')+'</span>';
+      else if(type==='pay'){ const pre=payPre(p); cell='<select id="p'+i+'pay" data-p="'+i+'" data-k="pay"><option value="post"'+(pre?'':' selected')+'>후불</option><option value="pre"'+(pre?' selected':'')+'>선불 (출고시 1회차+보증금)</option></select>'; }
       else if(type==='maint') cell='<div class="two"><select id="p'+i+'mName" data-p="'+i+'" data-k="mName">'+Object.keys(MAINT_DEF).map(n=>'<option'+(n===p.mName?' selected':'')+'>'+n+'</option>').join('')+'</select><input id="p'+i+'mAmt" class="num" inputmode="numeric" data-p="'+i+'" data-k="mAmt" value="'+esc(won(p.mAmt))+'"></div>';
       h+='<td>'+cell+'</td>';
     });
@@ -571,7 +573,7 @@ function renderCalc(){
     ['선납금(VAT포함)',o=>won(o.pre)],['선납금 ÷ 1.1',o=>won(o.pre11)],['보증금',o=>won(o.dep),'만기 반환'],
     ['잔가율(잔가표)',o=>pct(o.rvTable)],['약정거리 조정',o=>(o.rvKmAdj>=0?'+':'')+pct(o.rvKmAdj),'(기준거리−약정)÷5천km×'+SET.rvAdj+'%p'],
     ['적용 잔가율',o=>pct(o.rv),'',1],['잔가금액',o=>won(o.rvAmt),'차량가격 ÷ 1.1 × 잔가율'],
-    ['금리(연)',o=>pct(o.rate)],['납입방식',o=>o.type?'선불':'후불','저신용자상품 = 선불 / 일반상품 = 후불 (상품구분으로 고정)'],
+    ['금리(연)',o=>pct(o.rate)],['납입방식',o=>o.type?'선불':'후불','상품표에서 선택 (기본: 저신용자상품 = 선불 / 일반상품 = 후불)'],
     ['월 렌트료(금융분)',o=>won(o.fin),'PMT(금리/12, 기간, −투입원가+선납/1.1+보증금, 잔가−보증금)',1],
     ['자동차세(월)',o=>won(o.tax),'연 '+won(C.yTax)+' ÷ 12'],['보험료(월)',o=>won(o.ins)],['정비(월)',o=>won(o.maint)],
     ['월 렌트료(공급가)',o=>won(o.supply),'',1],['부가세',o=>won(o.vat)],['월 납입금(VAT포함)',o=>won(o.month),'',1],
