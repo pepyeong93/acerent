@@ -189,6 +189,7 @@ table.cl tr.sum td{font-weight:700;color:var(--fg)}
         <div class="f"><label for="carLim">자차 한도</label><select id="carLim"><option value="">기본 (차종 기준)</option></select></div>
         <div class="f"><label for="otherName">기타 외주장착 (견적서 표기)</label><input id="otherName"></div>
         <div class="f"><label for="otherAmt">기타 외주장착 금액 (VAT포함)</label><input id="otherAmt" class="num" inputmode="numeric"></div>
+        <div class="f"><label for="disc">차량가격 할인 (VAT포함, 취득원가만 반영)</label><input id="disc" class="num" inputmode="numeric"></div>
         <div class="f"><label for="mfr">제조사 수수료 (% 또는 원)</label><input id="mfr" class="num"></div>
         <div class="f"><label>썬팅·블랙박스 (자동)</label><div class="calc" id="tintAmt">0</div></div>
       </div>
@@ -286,7 +287,7 @@ const MAINT_DEF={'Self':['-','-','-','-','-','-'],'Basic':['●','-','●','●'
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function defProd(o){return Object.assign({on:true,term:36,km:30000,pre:'0',dep:'10%',rvRate:'',rvAmt:'',ins:prodIns(PROD),mName:'Self',mAmt:0,rate:String(prodRate(PROD)),ag:SET.ag+'%',manual:''},o)}
 function defState(sample){
-  const s={prod:PROD,date:today(),v:{mk:'',cat:'',model:'',line:'',trim:''},opts:[],ext:'',int:'',extra:0,del1:330000,del2:0,del3:0,tint:'고객자체시공',bb:'고객자체시공',carLim:'',otherName:'',otherAmt:0,mfr:'0',ctype:'법인',cname:'',mgr:'',tel:'',
+  const s={prod:PROD,date:today(),v:{mk:'',cat:'',model:'',line:'',trim:''},opts:[],ext:'',int:'',extra:0,del1:330000,del2:0,del3:0,tint:'고객자체시공',bb:'고객자체시공',carLim:'',otherName:'',otherAmt:0,disc:0,mfr:'0',ctype:'법인',cname:'',mgr:'',tel:'',
     P:[defProd({term:36}),defProd({term:48}),defProd({term:60})]};
   if(sample){
     s.v={mk:'현대',cat:'포터II',model:'포터II 카고',line:'2WD',trim:'더블캡 모던'};s.opts=['5단 자동변속기'];s.ext='스노우 화이트 펄';s.int='블랙';
@@ -431,7 +432,9 @@ function compute(){
   const price=base+optSum+extra;
   const tintAmt=(S.tint==='에이스렌트카 시공'?SET.tint:0)+(S.bb==='에이스렌트카 시공'?SET.bb:0);
   const c={tr,base,optList,optSum,extra,price,vat:R(price/11),tintAmt};
-  c.supply=R((price+num(S.del1))/1.1);
+  // 차량가격 할인: 실제 매입가만 낮아짐 → 공급가액·취득세·취득원가에만 반영 (견적서 차량가격·AG·잔가 기준은 원래 가격)
+  c.disc=Math.min(price,Math.max(0,num(S.disc)));
+  c.supply=R((price-c.disc+num(S.del1))/1.1);
   c.acq=R(c.supply*SET.acq/100);
   c.plates=SET.plate1+SET.plate2+SET.stamp;
   c.reg=SET.reg; c.del23=R((num(S.del2)+num(S.del3))/1.1); c.bond=SET.bond;
@@ -561,8 +564,9 @@ function renderCalc(){
   const rows=[
     ['계약기간(개월)',o=>o.n],['약정거리(km/년)',o=>won(o.km)],
     ['차량가격(VAT포함)',()=>won(C.price),'기본가 + 옵션 + 색상·추가금'],
+    ['차량가격 할인',()=>(C.disc?'−':'')+won(C.disc),'취득원가에만 반영 · 견적서에는 원래 차량가격 표시'],
     ['제조사 탁송료',()=>won(num(S.del1))],
-    ['공급가액(차량+탁송)',()=>won(C.supply),'÷1.1'],
+    ['공급가액(차량−할인+탁송)',()=>won(C.supply),'÷1.1'],
     ['취득세',()=>won(C.acq),'공급가액 × '+SET.acq+'%'],
     ['보조번호판+번호판+인지대',()=>won(C.plates)],['등록대행 수수료',()=>won(C.reg)],
     ['2차·3차 탁송(공급가)',()=>won(C.del23)],['공채 할인비용',()=>won(C.bond)],
@@ -761,7 +765,7 @@ $('rvSave').onclick=async()=>{
 };
 
 /* ---------- 입력 연결 ---------- */
-const BIND=['ext','int','extra','del1','del2','del3','tint','bb','carLim','otherName','otherAmt','mfr','ctype','cname','mgr','tel'];
+const BIND=['ext','int','extra','del1','del2','del3','tint','bb','carLim','otherName','otherAmt','disc','mfr','ctype','cname','mgr','tel'];
 // 자차 한도 선택지 (견적 설정에서 관리) — 고르면 월 보험료에 추가금이 붙고 견적서 '자차 한도' 칸이 바뀜
 const DEF_CAR_LIMITS=[{id:'c1000',label:'1,000만원',add:6000},{id:'full',label:'차량가액 전액',add:12000}];
 function carLims(){return (CFG&&Array.isArray(CFG.carLimits))?CFG.carLimits:DEF_CAR_LIMITS}
@@ -775,7 +779,7 @@ function buildCarLim(){
   $('carLim').innerHTML='<option value="">기본'+(S.v.model&&base?' '+esc(base):' (차종 기준)')+(!ok&&S.v.model?' — 포터 · 봉고만 변경 가능':'')+'</option>'+list.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+' (보험료 +'+won(x.add)+'원/월)</option>').join('');
   $('carLim').value=S.carLim||''; $('carLim').disabled=!ok;
 }
-const MONEY=['extra','del1','del2','del3','otherAmt'];
+const MONEY=['extra','del1','del2','del3','otherAmt','disc'];
 function syncInputs(){
   if(S.carLim===undefined) S.carLim='';
   buildCarLim();
