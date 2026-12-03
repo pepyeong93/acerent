@@ -979,10 +979,12 @@ ${items.length ? items.map((x) => `<tr data-id="${x.id}"><td><strong>${TYPE[x.ty
       route(); refreshCounts();
     });
   } else if (tab === 'keywords') {
-    const { items } = await api('/api/admin/ads/keywords');
-    body.innerHTML = `<div class="box scroll-x"><table class="a-table" style="min-width:900px"><thead><tr><th>키워드</th><th>광고그룹</th><th class="num">입찰가</th><th class="num">노출</th><th class="num">클릭</th><th class="num">비용</th><th class="num">전환</th><th class="num">평균 순위</th></tr></thead><tbody>
-${items.length ? items.map((k) => `<tr${k.paused ? ' style="opacity:.5"' : ''}><td><strong>${esc(k.keyword)}</strong>${k.paused ? ' <span class="st st-off">중지</span>' : ''}</td><td><span class="hint">${esc(k.campaign_name)} › ${esc(k.adgroup_name)}</span></td><td class="num">${W(k.bid)}</td><td class="num">${N(k.imp)}</td><td class="num">${N(k.clk)}</td><td class="num">${W(k.cost)}</td><td class="num">${k.conv ? '<strong class="red">' + N(k.conv) + '</strong>' : 0}</td><td class="num">${k.rank || '-'}</td></tr>`).join('') : '<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">아직 불러온 키워드가 없습니다. API 키 연결 후 \'지금 분석\'을 눌러 주세요.</td></tr>'}
-</tbody></table></div><p class="hint">최근 7일 합계 · 비용은 VAT 제외</p>`;
+    const { items, estimatedAt } = await api('/api/admin/ads/keywords');
+    const E = (v) => (v ? N(v) : '-');
+    const est = (e, a, b) => (e ? `${E(e[a])} / ${E(e[b])}` : '-');
+    body.innerHTML = `<div class="box scroll-x"><table class="a-table" style="min-width:1100px"><thead><tr><th>키워드</th><th>광고그룹</th><th class="num">입찰가</th><th class="num">노출</th><th class="num">클릭</th><th class="num">비용</th><th class="num">전환</th><th class="num">평균 순위</th><th class="num">5위 예상가<br><span class="hint">모바일 / PC</span></th><th class="num">3위 예상가<br><span class="hint">모바일 / PC</span></th></tr></thead><tbody>
+${items.length ? items.map((k) => `<tr${k.paused ? ' style="opacity:.5"' : ''}><td><strong>${esc(k.keyword)}</strong>${k.paused ? ' <span class="st st-off">중지</span>' : ''}</td><td><span class="hint">${esc(k.campaign_name)} › ${esc(k.adgroup_name)}</span></td><td class="num">${W(k.bid)}</td><td class="num">${N(k.imp)}</td><td class="num">${N(k.clk)}</td><td class="num">${W(k.cost)}</td><td class="num">${k.conv ? '<strong class="red">' + N(k.conv) + '</strong>' : 0}</td><td class="num">${k.rank || '-'}</td><td class="num">${est(k.est, 'm5', 'p5')}</td><td class="num">${est(k.est, 'm3', 'p3')}</td></tr>`).join('') : '<tr><td colspan="10" class="muted" style="padding:40px;text-align:center">아직 불러온 키워드가 없습니다. API 키 연결 후 \'지금 분석\'을 눌러 주세요.</td></tr>'}
+</tbody></table></div><p class="hint">최근 7일 합계 · 비용은 VAT 제외 · 예상가는 네이버 순위별 평균 입찰가(원)${estimatedAt ? ' · ' + kst(estimatedAt) + ' 조회' : ' · 다음 정시 분석 때 조회'}</p>`;
   } else if (tab === 'reports') {
     const { items } = await api('/api/admin/ads/reports');
     body.innerHTML = items.length ? items.map((r) => { const s = r.summary, t = s.total || {}; return `<div class="box box-pad" style="margin-bottom:12px">

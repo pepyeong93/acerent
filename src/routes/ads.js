@@ -66,7 +66,9 @@ export function registerAds(r) {
        FROM ad_keywords k LEFT JOIN ad_stats_daily s ON s.keyword_id = k.keyword_id AND s.day >= ?
        GROUP BY k.keyword_id ORDER BY cost DESC, imp DESC`
     ).bind(since).all();
-    return json({ items: results });
+    const est = safe(((await env.DB.prepare(`SELECT value FROM settings WHERE key = 'ads_estimates'`).first()) || {}).value) || {};
+    const map = Object.fromEntries((est.items || []).map((e) => [e.keyword, e]));
+    return json({ items: results.map((k) => ({ ...k, est: map[k.keyword] || null })), estimatedAt: est.checkedAt || null });
   });
 
   // 일별 리포트

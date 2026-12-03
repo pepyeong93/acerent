@@ -122,6 +122,22 @@ export async function collectStats(env, day) {
   return data.length;
 }
 
+// ── 2-1. 순위별 예상 입찰가 저장 (조회만, 광고 설정 변경 없음) ──
+//   운영 중 키워드의 모바일 · PC 3위 · 5위 평균 입찰가 → settings.ads_estimates
+//   바깥 요청 4개 (기기 2 × 순위 2, 한 번에 키워드 100개까지)
+export async function saveEstimates(env) {
+  const db = env.DB;
+  const { results: kws } = await db.prepare('SELECT keyword, adgroup_name, bid FROM ad_keywords WHERE paused = 0 GROUP BY keyword ORDER BY keyword LIMIT 100').all();
+  if (!kws.length) return 0;
+  const names = kws.map((k) => k.keyword);
+  const get = (pos, device) => estimateBids(env, names, pos, device).catch(() => ({}));
+  const [m3, m5, p3, p5] = [await get(3, 'MOBILE'), await get(5, 'MOBILE'), await get(3, 'PC'), await get(5, 'PC')];
+  const items = kws.map((k) => ({ keyword: k.keyword, adgroup_name: k.adgroup_name, bid: k.bid, m3: m3[k.keyword] || 0, m5: m5[k.keyword] || 0, p3: p3[k.keyword] || 0, p5: p5[k.keyword] || 0 }));
+  await db.prepare(`INSERT INTO settings (key, value) VALUES ('ads_estimates', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+    .bind(JSON.stringify({ checkedAt: new Date().toISOString().slice(0, 19).replace('T', ' '), items })).run();
+  return items.length;
+}
+
 // 최근 N일 합계 (오늘 포함)
 async function recentStats(db, days) {
   const since = kstDay(-(days - 1));
@@ -390,6 +406,7 @@ export async function runHourly(env, { forceSync = false } = {}) {
     const made = [...(await analyzeBids(env, cfg, pr)), ...(await checkBudgets(env, cfg, st.campaigns, pr))];
     await pr.flush();
     await checkReview(env, st.campaigns).catch(() => {});
+    await saveEstimates(env).catch(() => {});
     const kw = await db.prepare('SELECT COUNT(*) n FROM ad_keywords').first();
     await logRun(db, 'hourly', true, `키워드 ${kw.n}개 · 새 제안 ${made.length}건`);
     if (made.length) {
