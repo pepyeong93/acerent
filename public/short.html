@@ -147,6 +147,11 @@
 <tr id="cKmRow" hidden><th scope="row">주행 가능 거리</th><td id="cKm"></td></tr>
 <tr><th scope="row">결제 예정 금액</th><td id="cTotal" style="font-weight:700;color:var(--red);font-size:16px"></td></tr>
 </tbody></table>
+<!-- 예약자 정보 화면에서 망설이는 손님용 전화 예약 (광고 손님 단계 기록에서 정보 화면 이탈 확인, 2026-12-04) — tel: 클릭은 common.js 가 전화 전환 · 단계(call)로 기록 -->
+<div class="call-box" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;padding:14px 16px;border:2px solid var(--red);background:#fff">
+<div style="line-height:1.6"><strong style="font-size:16px">입력이 번거로우시면 전화 한 통으로 예약하세요</strong><br><span class="small muted">위 차량 · 기간 그대로 바로 예약해 드립니다 (24시간 상담)</span></div>
+<a class="btn btn-red btn-lg" href="tel:16448891" data-site="tel" style="padding:0 28px;white-space:nowrap">전화 예약 <span data-site="phone">1644-8891</span></a>
+</div>
 <h2 style="font-size:18px;margin:28px 0 12px">운전자 정보</h2>
 <form id="infoForm" class="form-table" novalidate>
 <div class="form-row"><label class="th" for="fName">이름</label><div class="td"><input class="input" id="fName" name="name" autocomplete="name" required></div></div>
