@@ -680,8 +680,14 @@ async function makePdf(kind){
     const name=('견적서_'+(S.cname||'고객')+'_'+S.v.model+'_'+S.date).replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,'')+'.'+kind;
     let dl=null; try{ dl = window.claude?.use ? await window.claude.use('downloads') : null; }catch(e){dl=null}
     if(dl){ try{ await dl.save({filename:name,data:blob}); toast('견적서를 저장했습니다'); }catch(e){ if(e&&e.code==='declined') toast('저장을 취소했습니다'); else toast('이 화면에서는 저장할 수 없습니다 ('+(e&&e.code||'오류')+')'); } }
-    else if(CFG){ await postFile(blob,name,kind); toast('견적서 '+kind.toUpperCase()+'를 내려받았습니다'); }
-    else { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast('견적서 '+kind.toUpperCase()+'를 내려받았습니다'); }
+    else {
+      // 항상 서버(Content-Disposition)로 이름 · 확장자가 붙은 파일을 받음.
+      // 예전엔 설정 로딩(CFG)이 실패하면 브라우저 Blob 저장으로 넘어갔는데, Chrome 이 이름을 버리고 UUID(확장자 없음)로 저장하는 문제가 있었음
+      const me=await fetch('/api/admin/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+      if(!me){ toast('서버에 연결하지 못했습니다. 잠시 후 다시 눌러 주세요.'); return; }
+      if(!me.admin){ toast('관리자 로그인이 끊겼습니다. 새 창에서 /admin 에 다시 로그인한 뒤 눌러 주세요.'); return; }
+      await postFile(blob,name,kind); toast('견적서 '+kind.toUpperCase()+'를 내려받았습니다');
+    }
   }catch(e){ console.error(e); toast(kind.toUpperCase()+'를 만들지 못했습니다. 잠시 후 다시 눌러 주세요.'); }
   finally{ btn.textContent=old; btn.disabled=!C.tr||!S.P.some(p=>p.on); }
 }
