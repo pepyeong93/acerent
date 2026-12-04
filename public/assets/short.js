@@ -1,4 +1,4 @@
-import { api, $, $$, esc, won, shortDt, defaultPeriod, initLayout, setBusy, classImage, validBirth, trackConversion } from './common.js';
+import { api, $, $$, esc, won, shortDt, defaultPeriod, initLayout, setBusy, classImage, validBirth, trackConversion, trackFunnel } from './common.js';
 
 const qs = new URLSearchParams(location.search);
 // 주단위렌트(?days=7) · 월렌트(?days=30) 메뉴 · 광고
@@ -20,6 +20,7 @@ let prefetch = initLoc ? { url: searchUrl(initFrom, initTo, initLoc), p: api(sea
 if (prefetch) prefetch.p.catch(() => {});
 
 const site = await initLayout();
+trackFunnel('land');
 const st = { models: [], days: 0, hours: 0, periodText: '', cls: '전체', modelId: null, insId: null };
 const locs = ((site && site.locations) || []).filter((l) => l.can_pickup);
 const ins = (site && site.insurance) || [];
@@ -147,12 +148,14 @@ async function search() {
     render();
     promo();
     searchSum();
+    trackFunnel(st.models.length ? 'list' : 'empty', st.models.length ? st.models.length + '대' : '차량 없음');
   } catch (e) {
     prefetch = null;
     st.models = [];
     promo();
     $('#period').textContent = '-';
     $('#carList').innerHTML = `<p class="empty">${esc(e.message)}</p>`;
+    trackFunnel('empty', e.message);
     $('#availCount').textContent = '0';
     summary();
   }
@@ -181,6 +184,8 @@ ${m.features ? `<span class="small muted">${esc(m.features)}</span>` : ''}<span 
   $$('#carList button[data-id]').forEach((b) => b.addEventListener('click', () => {
     st.modelId = +b.dataset.id;
     render();
+    const pm = model();
+    if (pm) trackFunnel('select', pm.name);
     // 차량번호는 고르지 않음 (차종만 선택 → 서버가 빈 차량 자동 배정)
     if (innerWidth < 760) $('.summary').scrollIntoView({ behavior: 'smooth' });
   }));
@@ -236,6 +241,7 @@ $('#goInfo').addEventListener('click', () => {
   $('#cKmRow').hidden = !m.kmText;
   $('#cKm').textContent = m.kmText ? `${m.planName} ${m.kmText}` : '';
   step(2);
+  trackFunnel('info');
 });
 $('#backSelect').addEventListener('click', () => step(1));
 
@@ -249,6 +255,7 @@ $('#submitRes').addEventListener('click', async () => {
   if (!$('#agree1').checked || !$('#agree2').checked) return (err.textContent = '필수 확인 항목에 체크해 주세요.');
   const btn = $('#submitRes');
   setBusy(btn, true, '접수 중…');
+  trackFunnel('try');
   try {
     const r = await api('/api/short/reservations', {
       method: 'POST',
@@ -265,8 +272,10 @@ $('#submitRes').addEventListener('click', async () => {
     $('#dTotal').textContent = won(r.total) + '원';
     step(3);
     trackConversion('reserve', r.total);
+    trackFunnel('done');
   } catch (e) {
     err.textContent = e.message;
+    trackFunnel('fail', e.message);
     if (/마감/.test(e.message)) setTimeout(() => { step(1); search(); }, 1500);
   } finally {
     setBusy(btn, false);

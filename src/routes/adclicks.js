@@ -9,9 +9,32 @@ const KEEP_DAYS = 90;
 // 90일 지난 기록 삭제 (scheduled 에서 호출)
 export async function purgeAdClicks(env) {
   await env.DB.prepare(`DELETE FROM ad_clicks WHERE created_at < datetime('now', ?)`).bind(`-${KEEP_DAYS} days`).run();
+  await env.DB.prepare(`DELETE FROM ad_funnel WHERE created_at < datetime('now', ?)`).bind(`-${KEEP_DAYS} days`).run();
 }
 
+const FUNNEL_STEPS = new Set(['land', 'list', 'empty', 'select', 'info', 'try', 'fail', 'done', 'call', 'talk']);
+
 export function registerAdClicks(r) {
+  // 광고 손님 예약 단계 기록 (고객 화면 common.js trackFunnel, 광고 유입만) — migrations/0050_ad_funnel.sql
+  r.post('/api/track/funnel', async ({ env, request }) => {
+    const b = await readJson(request).catch(() => ({}));
+    const sid = String(b.sid || '');
+    const step = String(b.step || '');
+    if (!/^[a-z0-9]{8,32}$/.test(sid) || !FUNNEL_STEPS.has(step)) return json({ ok: true });
+    const detail = cleanText(b.detail, 80);
+    // 같은 탭 · 같은 단계 · 같은 내용은 한 번만, 한 탭에서 최대 40건
+    const row = await env.DB.prepare(
+      `SELECT COUNT(*) n, SUM(step = ? AND detail = ?) same FROM ad_funnel WHERE sid = ? AND created_at > datetime('now', '-1 day')`
+    ).bind(step, detail, sid).first();
+    if (row && (row.same > 0 || row.n >= 40)) return json({ ok: true });
+    const ua = request.headers.get('user-agent') || '';
+    await env.DB.prepare(
+      `INSERT INTO ad_funnel (sid, step, detail, keyword, days, landing, mobile) VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).bind(sid, step, detail, cleanText(b.keyword, 100), Math.max(0, Math.min(400, int(b.days) || 0)), cleanText(b.landing, 200),
+      /Mobile|Android|iPhone/i.test(ua) ? 1 : 0).run();
+    return json({ ok: true });
+  });
+
   // 광고 유입 기록 (고객 화면)
   r.post('/api/track/ad', async ({ env, request }) => {
     const b = await readJson(request).catch(() => ({}));

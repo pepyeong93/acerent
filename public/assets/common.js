@@ -109,6 +109,25 @@ function renderBottomBar(s) {
   if (kb) kb.addEventListener('click', () => msgDialog('kakao', (s && s.messenger) || 'ace16448891'));
 }
 
+// 광고 손님 예약 단계 기록 (광고 유입만, 개인정보 없음) — 어디서 나가는지 확인용, src/routes/adclicks.js
+export function trackFunnel(step, detail = '') {
+  try {
+    if (!isAdVisit()) return;
+    let sid = sessionStorage.getItem('ace_fsid');
+    if (!sid) { sid = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); sessionStorage.setItem('ace_fsid', sid); }
+    const key = 'fnl:' + step + ':' + detail;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+    const days = parseInt(new URLSearchParams(location.search).get('days'), 10) || 0;
+    fetch('/api/track/funnel', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({ sid, step, detail: String(detail).slice(0, 80), keyword: sessionStorage.getItem('ace_ad_kw') || '', days, landing: location.pathname }),
+    }).catch(() => {});
+  } catch {}
+}
+
 function trackAdClick() {
   try {
     const q = new URLSearchParams(location.search);
@@ -122,7 +141,7 @@ function trackAdClick() {
     else if (paid) source = (q.get('utm_source') || 'other').toLowerCase();
     if (!source) return;
     const clickId = g || q.get('NaPm') || '';
-    try { sessionStorage.setItem('ace_ad_visit', '1'); } catch {}
+    try { sessionStorage.setItem('ace_ad_visit', '1'); sessionStorage.setItem('ace_ad_kw', q.get('n_keyword') || q.get('n_query') || q.get('utm_term') || q.get('keyword') || ''); } catch {}
     const key = 'adtrk:' + (clickId || location.search);
     try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch {}
     fetch('/api/track/ad', {
@@ -202,7 +221,9 @@ function bindConversionClicks() {
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="tel:"], .msg-btn, .m-bar-talk');
     if (!a) return;
-    trackConversion(a.matches('a[href^="tel:"]') ? 'call' : 'talk');
+    const kind = a.matches('a[href^="tel:"]') ? 'call' : 'talk';
+    trackConversion(kind);
+    trackFunnel(kind);
   }, true);
 }
 
