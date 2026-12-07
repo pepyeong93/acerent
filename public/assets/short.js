@@ -123,6 +123,22 @@ const insCur = () => ins.find((i) => i.id === st.insId);
 const insName = (i) => { const lim = model()?.insLimit || 0; return lim > 0 ? i.name.replace(/자차한도\s*[\d,]+\s*만원/, `자차한도 ${lim}만원`) : i.name; };
 
 let timer;
+// 대여 일시를 바꾸면 반납 일시도 원래 기간만큼 따라 움직임 (대여일을 반납일보다 뒤로 바꾸면 오류만 나고 차량 목록이 사라지던 문제, 2026-12-04 광고 손님 이탈)
+//   반납 일시를 대여 일시보다 앞으로 고르면 대여 일시 + 기본 기간(주 · 월렌트는 그 일수, 아니면 1일)으로 맞춤
+const dtMs = (v) => Date.parse(v + ':00Z');
+const msDt = (n) => new Date(n).toISOString().slice(0, 16);
+const DAY = 86400000;
+let spanMs = Math.max(dtMs(initTo) - dtMs(initFrom), 0) || (daysMode || 1) * DAY;
+const syncTo = (fromChanged) => {
+  const f = dtMs($('#from').value), t = dtMs($('#to').value);
+  if (Number.isNaN(f)) return;
+  if (fromChanged || Number.isNaN(t) || t <= f) $('#to').value = msDt(f + (fromChanged ? spanMs : (daysMode || 1) * DAY));
+  $('#to').min = msDt(f + 1800000);
+  spanMs = dtMs($('#to').value) - f;
+};
+syncTo(false);
+$('#from').addEventListener('change', () => syncTo(true));
+$('#to').addEventListener('change', () => syncTo(false));
 ['loc', 'from', 'to'].forEach((id) => $('#' + id).addEventListener('change', () => { clearTimeout(timer); timer = setTimeout(search, 150); }));
 $('#searchForm').addEventListener('submit', (e) => { e.preventDefault(); search(); });
 
