@@ -71,6 +71,7 @@
 .promo .nw { white-space: nowrap; }
 .promo ul { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; color: #ddd; }
 .promo li::before { content: "✓ "; color: #FFD200; }
+.promo .year-badge { display: inline-block; background: #FFD200; color: var(--ink); font-weight: 800; font-size: 14px; padding: 3px 8px; margin-bottom: 8px; border-radius: 2px; }
 /* 모바일: 장소 · 날짜 입력칸은 한 줄 요약으로 접고 '변경'을 누르면 펼침 */
 .search-sum { display: none; }
 @media (max-width: 760px) {
@@ -111,7 +112,7 @@
 <div class="short-layout">
 <div class="short-list">
 <div class="tabs-line" role="group" aria-label="차급" id="classTabs"></div>
-<p style="margin:0;padding:14px 0;font-size:14px;color:#444;border-bottom:1px solid var(--line)" aria-live="polite">선택하신 기간에 예약 가능한 차량 <strong class="red" id="availCount">…</strong>대</p>
+<p style="margin:0;padding:14px 0;font-size:14px;color:#444;border-bottom:1px solid var(--line)" aria-live="polite">선택하신 기간에 예약 가능한 차량 <strong class="red" id="availCount">…</strong>대 <span style="font-weight:700;color:var(--ink)">· 모두 24~26년식</span></p>
 <div id="carList"><p class="loading">예약 가능한 차량을 확인하고 있습니다…</p></div>
 <p id="soldOut" class="small muted" style="padding:20px 0"></p>
 </div>

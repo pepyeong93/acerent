@@ -81,8 +81,10 @@ function promo() {
     title = dayPrice ? `<span class="nw"><em>${dayPrice}</em>부터</span>` : '';
     items = ['자차보험 포함', '예약금 없이 신청', '전화 · 카톡 상담 가능'];
   }
+  // 연식 강점: 일·주·월 렌트 차량 90%가 2025년식, 나머지 24·26년식 (사장님 확인 2026-12-08) — 다른 업체 광고는 21~22년식이 많음
+  const yearBadge = '<span class="year-badge">전 차량 24~26년식 · 90%가 2025년식</span>';
   $('#promo').hidden = !title;
-  if (title) $('#promo').innerHTML = `<strong>${title}</strong><ul>${items.filter(Boolean).map((t) => `<li>${t}</li>`).join('')}</ul>`;
+  if (title) $('#promo').innerHTML = `${yearBadge}<strong>${title}</strong><ul>${items.filter(Boolean).map((t) => `<li>${t}</li>`).join('')}</ul>`;
 }
 
 // 모바일: 입력칸 대신 한 줄 요약 (변경을 누르면 펼침)
