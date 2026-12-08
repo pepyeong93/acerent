@@ -182,7 +182,11 @@ function render() {
   if (!classes.includes(st.cls)) st.cls = '전체';
   $('#classTabs').innerHTML = classes.map((c) => `<button type="button" class="${c === st.cls ? 'on' : ''}" aria-pressed="${c === st.cls}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
   $$('#classTabs button').forEach((b) => b.addEventListener('click', () => { st.cls = b.dataset.c; render(); }));
+  // 월렌트(고정 요금제)는 싼 차부터 · '월 60만원' 처럼 크게 보여 줌 (12/7 월렌트 광고 손님 9명 전원이 목록에서 이탈)
+  const isMonthly = (m) => m.fixed && /월렌트/.test(m.planName || '');
+  const man = (v) => (v % 10000 === 0 ? `${won(v / 10000)}만원` : `${won(v)}원`);
   const list = st.models.filter((m) => st.cls === '전체' || m.class === st.cls);
+  if (list.length && list.every(isMonthly)) list.sort((x, y) => x.rent - y.rent);
   $('#availCount').textContent = list.reduce((s, m) => s + m.left, 0);
   $('#carList').innerHTML = list.length
     ? list
@@ -190,8 +194,8 @@ function render() {
           (m) => `<article class="car-row ${st.modelId && m.id !== st.modelId ? 'other' : ''}">
 <div class="photo"><img src="${esc(m.image || classImage(m.class))}" alt="${esc(m.maker + ' ' + m.name)}" loading="lazy" style="object-fit:contain;background:#fff"></div>
 <div class="info"><span class="small muted">${[m.class, m.fuel, m.seats ? m.seats + '인승' : ''].filter(Boolean).map(esc).join(' · ')}</span><strong style="font-size:18px">${esc(m.maker)} ${esc(m.name)}</strong>
-${m.features ? `<span class="small muted">${esc(m.features)}</span>` : ''}<span class="small muted">${m.samples ? `대여료 ${m.samples.map(([d, v]) => `${d}일 ${won(v)}`).join(' · ')}` : `1일 요금 1~2일 ${won(m.tiers[0])} · 3~4일 ${won(m.tiers[1])} · 5~6일 ${won(m.tiers[2])} · 7일째부터 ${won(m.tiers[3])}`}</span>${m.kmText ? `<span class="small" style="font-weight:700">${esc(m.planName)} 주행 가능 거리 ${esc(m.kmText)}</span>` : ''}<span class="small red" style="font-weight:700">잔여 ${m.left}대</span></div>
-<div class="pay"><span class="small muted">${esc(m.rentLabel || `${st.periodText} 대여료`)}</span><strong>${won(m.rent)}원</strong>
+${m.features ? `<span class="small muted">${esc(m.features)}</span>` : ''}${isMonthly(m) ? (m.kmText ? `<span class="small" style="font-weight:700">한 달 주행 ${esc(m.kmText)}</span>` : '') : `<span class="small muted">${m.samples ? `대여료 ${m.samples.map(([d, v]) => `${d}일 ${won(v)}`).join(' · ')}` : `1일 요금 1~2일 ${won(m.tiers[0])} · 3~4일 ${won(m.tiers[1])} · 5~6일 ${won(m.tiers[2])} · 7일째부터 ${won(m.tiers[3])}`}</span>${m.kmText ? `<span class="small" style="font-weight:700">${esc(m.planName)} 주행 가능 거리 ${esc(m.kmText)}</span>` : ''}`}<span class="small red" style="font-weight:700">잔여 ${m.left}대</span></div>
+<div class="pay">${isMonthly(m) ? `<span class="small muted">한 달 대여료</span><strong style="color:var(--red);font-size:24px">월 ${man(m.rent)}</strong>` : `<span class="small muted">${esc(m.rentLabel || `${st.periodText} 대여료`)}</span><strong>${won(m.rent)}원</strong>`}
 <button type="button" class="btn ${m.id === st.modelId ? 'btn-red' : ''} btn-block" style="height:42px;margin-top:8px" data-id="${m.id}" aria-pressed="${m.id === st.modelId}">${m.id === st.modelId ? '선택됨' : '선택'}</button></div>
 </article>`
         )
