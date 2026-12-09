@@ -1,0 +1,44 @@
+/* 지역 · 공항 전용 안내 페이지 (incheon-airport · gimpo-airport · ilsan) */
+.area-hero { background: var(--ink, #111); color: #fff; border-left: 6px solid var(--red); padding: 26px 24px; margin: 24px 0 0; }
+.area-hero .yb { display: inline-block; background: #FFD200; color: #111; font-weight: 800; font-size: 14px; padding: 3px 8px; border-radius: 2px; }
+.area-hero h1 { margin: 12px 0 6px; font-size: 30px; line-height: 1.3; }
+.area-hero h1 em { font-style: normal; color: #FFD200; }
+.area-hero ul { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; color: #ddd; font-size: 15px; }
+.area-hero li::before { content: "✓ "; color: #FFD200; }
+.area-form { background: #F6F6F6; border: 1px solid var(--line); border-top: 0; padding: 18px 24px; display: grid; grid-template-columns: 1.2fr 1fr 1fr auto; gap: 10px; align-items: end; }
+.area-form label { display: block; font-size: 13px; color: #555; margin-bottom: 4px; }
+.area-form select, .area-form input { width: 100%; height: 46px; border: 1px solid #BBB; padding: 0 10px; font-size: 15px; background: #fff; border-radius: 2px; }
+.area-form .btn { height: 46px; padding: 0 22px; white-space: nowrap; }
+.area-form .err { grid-column: 1 / -1; color: var(--red); font-size: 14px; margin: 0; min-height: 0; }
+.area-sec { margin: 40px 0 0; }
+.area-sec h2 { font-size: 22px; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 2px solid #111; }
+.area-sec p { line-height: 1.8; color: #333; margin: 0 0 10px; }
+.area-cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.area-car { display: grid; grid-template-columns: 96px 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--line); padding: 10px 12px; color: inherit; text-decoration: none; background: #fff; }
+.area-car:hover { border-color: var(--red); }
+.area-car img { width: 96px; height: 58px; object-fit: contain; }
+.area-car .nm { font-weight: 700; font-size: 15px; }
+.area-car .nm small { display: block; font-weight: 400; color: #777; font-size: 12px; }
+.area-car strong { color: var(--red); font-size: 15px; white-space: nowrap; }
+.area-month { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); background: #FFF9DB; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.area-month strong { color: var(--red); }
+.area-steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.area-steps li { border: 1px solid var(--line); padding: 16px; line-height: 1.6; }
+.area-steps li::before { counter-increment: s; content: counter(s); display: inline-block; width: 26px; height: 26px; line-height: 26px; text-align: center; background: var(--red); color: #fff; font-weight: 700; margin-right: 8px; }
+.area-faq dt { font-weight: 700; margin-top: 14px; }
+.area-faq dt::before { content: "Q. "; color: var(--red); }
+.area-faq dd { margin: 4px 0 0; color: #444; line-height: 1.7; }
+.area-faq dd::before { content: "A. "; font-weight: 700; }
+.area-near { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.area-near li { border: 1px solid var(--line); padding: 5px 10px; font-size: 14px; background: #fff; }
+.area-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 40px 0 50px; }
+.area-links a { border: 1px solid var(--line); padding: 8px 14px; font-size: 14px; color: #333; text-decoration: none; }
+.area-links a:hover { border-color: var(--red); color: var(--red); }
+@media (max-width: 760px) {
+  .area-hero { padding: 20px 16px; margin-top: 12px; }
+  .area-hero h1 { font-size: 23px; }
+  .area-form { grid-template-columns: 1fr 1fr; padding: 14px 16px; }
+  .area-form .loc, .area-form .btn { grid-column: 1 / -1; }
+  .area-steps { grid-template-columns: 1fr; }
+  .area-sec h2 { font-size: 19px; }
+}

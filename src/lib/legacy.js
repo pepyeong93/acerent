@@ -36,6 +36,7 @@ export async function sitemapXml(env, url) {
   const day = (s) => (s ? String(s).slice(0, 10) : '');
   const rows = [
     [o + '/', 'daily'], [o + '/short', 'daily'], [o + '/newcar', 'weekly'], [o + '/long', 'daily'], [o + '/event', 'weekly'], [o + '/support', 'weekly'],
+    [o + '/incheon-airport', 'weekly'], [o + '/gimpo-airport', 'weekly'], [o + '/ilsan', 'weekly'],
     ...cars.results.map((c) => [`${o}/car?id=${c.id}`, 'weekly', day(c.updated_at)]),
     ...events.results.map((e) => [`${o}/event?id=${e.id}`, 'monthly', day(e.created_at)]),
   ];
