@@ -288,6 +288,11 @@ async function openPay(pay) {
 api('/api/pay/config').then((c) => {
   payCfg = c;
   if (!c || !c.enabled) return;
+  // 테스트 모드(DEV)에서는 실제 손님에게 숨김 — /short.html?paytest=1 로 들어온 사람만 (한 번 들어오면 이 창에서 유지)
+  if (c.mode === 'DEV') {
+    if (qs.get('paytest') === '1') sessionStorage.setItem('ace_paytest', '1');
+    if (sessionStorage.getItem('ace_paytest') !== '1') return;
+  }
   $('#payRes').hidden = false;
   $('#payNote').hidden = false;
   if (c.mode === 'DEV') { $('#payRes').textContent = '결제하기 (테스트)'; $('#payNote').textContent += ' 지금은 키움페이 테스트 결제입니다.'; }
