@@ -10,6 +10,7 @@ import { saveUpload } from './upload.js';
 import { pricingOf, quote, describe } from '../../public/assets/longcalc.js';
 import { PUBLIC_STATUS } from '../../public/assets/longopts.js';
 import { computeUsed, loadQuoteConfig, planAdjust } from '../lib/rentcalc.js';
+import { startPayment } from './pay.js';
 
 const jsonList = (s) => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
 
@@ -105,7 +106,7 @@ export function registerPublic(r) {
   });
 
   // 단기: 예약 신청
-  r.post('/api/short/reservations', async ({ env, request, ctx }) => {
+  r.post('/api/short/reservations', async ({ env, request, ctx, url }) => {
     const b = await readJson(request);
     if (b.website) return json({ ok: true }); // 스팸 방지용 숨김 칸
     const name = cleanText(b.name, 30);
@@ -158,11 +159,12 @@ export function registerPublic(r) {
       flight: cleanText(b.flight, 30), request: cleanText(b.request, 500),
     };
     const cols = Object.keys(row);
-    await env.DB.prepare(`INSERT INTO reservations (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).bind(...cols.map((c) => row[c])).run();
+    const ins1 = await env.DB.prepare(`INSERT INTO reservations (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).bind(...cols.map((c) => row[c])).run();
+    const reservationId = ins1.meta && ins1.meta.last_row_id;
 
     const html = buildMailHtml({
       title: `[단기예약] ${no}`,
-      intro: '홈페이지로 새 단기렌트 예약 신청이 접수되었습니다. 배차를 확인한 뒤 고객에게 확정 안내해 주세요.',
+      intro: '홈페이지로 새 단기렌트 예약 신청이 접수되었습니다. 배차를 확인한 뒤 고객에게 확정 안내해 주세요.' + (b.pay ? ' (고객이 온라인 결제를 진행 중입니다 — 결제가 끝나면 [결제완료] 메일이 따로 갑니다)' : ''),
       rows: [
         ['신청번호', no], ['고객', `${name} · ${phone}`], ['생년월일', row.birth], ['면허', row.license],
         ['차종', model.name], ['차량', vehicleRef], ['장소', loc.name], ['기간', `${from.replace('T', ' ')} ~ ${to.replace('T', ' ')} (${periodText(days, hours)})`],
@@ -178,7 +180,17 @@ export function registerPublic(r) {
         pushHold(env, row, model),
       ])
     );
-    return json({ ok: true, no, total, days, hours, periodText: periodText(days, hours), model: model.name, location: loc.name, pickupAt: from, returnAt: to });
+    // 결제하기: 예약은 그대로 접수하고, 결제창 값을 같이 돌려줌 (결제 준비 실패해도 예약은 남음 → 화면에서 안내)
+    let pay = null, payError = '';
+    if (b.pay) {
+      try {
+        pay = await startPayment(env, { reservation: { id: reservationId, no, name, model_name: model.name, total_amt: total }, type: b.payType, origin: url.origin });
+      } catch (e) {
+        console.error('결제 준비 실패', no, e);
+        payError = '결제창을 열지 못했습니다. 예약 신청은 접수되었으니 담당자 안내에 따라 결제해 주세요.';
+      }
+    }
+    return json({ ok: true, no, total, days, hours, periodText: periodText(days, hours), model: model.name, location: loc.name, pickupAt: from, returnAt: to, pay, payError });
   });
 
   // 중장기: 노출 중인 차량 목록 (기간별 기준 월 렌트료 + 가격 조건)

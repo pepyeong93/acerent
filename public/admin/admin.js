@@ -147,6 +147,8 @@ async function refreshCounts() {
 }
 
 // ── 화면 이동 ──────────────────────────────────────
+// 온라인 결제 상태 (키움페이): paid 결제완료 / ready 결제창을 열었지만 결제 전 (또는 실패 · 닫음)
+const payBadge = (x) => (x.pay_status === 'paid' ? '<br><span class="st st-ok">결제완료</span>' : x.pay_status === 'ready' ? '<br><span class="st st-off">결제 전</span>' : '');
 const PAGES = {};
 function route() {
   if (!me) return;
@@ -182,7 +184,7 @@ ${d ? `<div class="stats"><div><span>확정 대기</span><strong class="red">${d
 </div>
 <div class="scroll-x"><table class="a-table" style="min-width:1000px">
 <thead><tr><th>신청번호</th><th>고객</th><th>차종</th><th>대여 기간 · 장소</th><th>보험 · 옵션</th><th class="num">예상 요금</th><th>상태</th><th>메일</th></tr></thead>
-<tbody>${r.reservations.length ? r.reservations.map((x) => `<tr class="click" data-id="${x.id}"><td>${esc(x.no)}<br><span class="hint">${kst(x.created_at)}</span></td><td>${esc(x.name)}<br><span class="hint">${esc(x.phone)}</span></td><td>${esc(x.model_name)}${x.vehicle_ref ? `<br><span class="hint">배정 ${esc(x.vehicle_ref)}</span>` : ''}</td><td>${dt(x.pickup_at)} ~ ${dt(x.return_at)} (${x.days}일)<br><span class="hint">${esc(x.location_name)}</span></td><td>${esc(x.insurance_name)}${JSON.parse(x.options || '[]').length ? '<br><span class="hint">' + esc(JSON.parse(x.options).join(', ')) + '</span>' : ''}</td><td class="num">${won(x.total_amt)}원</td><td>${badge(RES_ST, x.status)}</td><td><a class="hint" href="#notify">${esc(x.mail || '-')}</a></td></tr>`).join('') : '<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">해당하는 예약이 없습니다.</td></tr>'}</tbody>
+<tbody>${r.reservations.length ? r.reservations.map((x) => `<tr class="click" data-id="${x.id}"><td>${esc(x.no)}<br><span class="hint">${kst(x.created_at)}</span></td><td>${esc(x.name)}<br><span class="hint">${esc(x.phone)}</span></td><td>${esc(x.model_name)}${x.vehicle_ref ? `<br><span class="hint">배정 ${esc(x.vehicle_ref)}</span>` : ''}</td><td>${dt(x.pickup_at)} ~ ${dt(x.return_at)} (${x.days}일)<br><span class="hint">${esc(x.location_name)}</span></td><td>${esc(x.insurance_name)}${JSON.parse(x.options || '[]').length ? '<br><span class="hint">' + esc(JSON.parse(x.options).join(', ')) + '</span>' : ''}</td><td class="num">${won(x.total_amt)}원${payBadge(x)}</td><td>${badge(RES_ST, x.status)}</td><td><a class="hint" href="#notify">${esc(x.mail || '-')}</a></td></tr>`).join('') : '<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">해당하는 예약이 없습니다.</td></tr>'}</tbody>
 </table></div></div>
 <div id="detail"></div>`;
   const go = () => { sessionStorage.setItem('resStatus', $('#fStatus').value); sessionStorage.setItem('resQ', $('#fQ').value); route(); };
@@ -194,7 +196,7 @@ ${d ? `<div class="stats"><div><span>확정 대기</span><strong class="red">${d
       $$('tr[data-id]').forEach((t) => t.classList.toggle('sel', t === tr));
       const x = r.reservations.find((y) => y.id === +tr.dataset.id);
       $('#detail').innerHTML = `<div class="box box-pad" style="display:flex;flex-direction:column;gap:14px">
-<div class="a-title"><h2 style="font-size:17px">${esc(x.no)} · ${esc(x.name)}</h2>${badge(RES_ST, x.status)}</div>
+<div class="a-title"><h2 style="font-size:17px">${esc(x.no)} · ${esc(x.name)}</h2>${badge(RES_ST, x.status)}${payBadge(x)}</div>
 <div class="split"><div class="l"><dl class="dl">
 <dt>연락처</dt><dd><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></dd><dt>생년월일 · 면허</dt><dd>${esc(x.birth || '-')} · ${esc(x.license || '-')}</dd>
 <dt>차종</dt><dd>${esc(x.model_name)} (대여료 ${won(x.rent_amt)}원${x.rent_detail ? ` · ${esc(x.rent_detail)}` : ''})</dd><dt>장소</dt><dd>${esc(x.location_name)}${x.location_fee ? ` (배회차 +${won(x.location_fee)}원)` : ''}</dd>

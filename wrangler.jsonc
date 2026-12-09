@@ -58,7 +58,13 @@
     "TURNSTILE_SITE_KEY": "",
     //   문자 인증: 솔라피 가입 후 'solapi', 등록한 발신번호 (API 키 · 시크릿은 SMS_API_KEY · SMS_API_SECRET 비밀값으로)
     "SMS_PROVIDER": "",
-    "SMS_FROM": ""
+    "SMS_FROM": "",
+    // 단기 예약 온라인 결제 (키움페이 통합결제창, src/lib/kiwoom.js) — CPID 를 비우면 결제하기 버튼이 숨겨짐
+    //   DEV = 키움페이 테스트 서버 (지금은 키움페이 샘플 테스트 상점ID CTS18629), 카드사 심사 후 받은 상점ID로 바꾸고 REAL
+    //   통지URL: 키움페이 상점관리자(테스트 agenttest / 운영 agent.kiwoompay.co.kr) > 고객지원 > 연동정보설정 에
+    //            https://www.acerentcar.co.kr/api/pay/kiwoom/notify 등록
+    "KIWOOM_MODE": "DEV",
+    "KIWOOM_CPID": "CTS18629"
   },
   // 비밀값(대시보드 또는 wrangler secret put 으로 등록):
   //   ERP_API_KEY   — rentcarerp 연동 키

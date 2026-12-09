@@ -267,7 +267,80 @@ $('#goInfo').addEventListener('click', () => {
 });
 $('#backSelect').addEventListener('click', () => step(1));
 
-$('#submitRes').addEventListener('click', async () => {
+// ── 결제하기 (키움페이 통합결제창) ──
+// 예약 접수 → 서버가 결제 값(KIWOOM_ENC 포함)을 돌려줌 → SDK 로 결제창 이동 → 결제 후 /short.html?pay=ok&o=주문번호 로 돌아옴
+const isMobile = /iPhone|iPod|iPad|Android|Mobile|Windows Phone/i.test(navigator.userAgent);
+let payCfg = null;
+function loadKiwoomSdk(src) {
+  if (window.KiwoomPaySDK) return Promise.resolve();
+  return new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = src; s.charset = 'EUC-KR'; s.onload = ok; s.onerror = () => no(new Error('결제창을 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'));
+    document.head.appendChild(s);
+  });
+}
+async function openPay(pay) {
+  await loadKiwoomSdk(pay.sdk);
+  // 페이지 전환 방식(PC · 모바일 같게) — 결제가 끝나면 HOMEURL/FAILURL/CLOSEURL 로 돌아옴
+  window.KiwoomPaySDK.f_setInit(pay.mode, 'PAGE');
+  window.KiwoomPaySDK.f_payTotalLink(pay.params);
+}
+api('/api/pay/config').then((c) => {
+  payCfg = c;
+  if (!c || !c.enabled) return;
+  $('#payRes').hidden = false;
+  $('#payNote').hidden = false;
+  if (c.mode === 'DEV') { $('#payRes').textContent = '결제하기 (테스트)'; $('#payNote').textContent += ' 지금은 키움페이 테스트 결제입니다.'; }
+}).catch(() => {});
+
+function showDone(r) {
+  $('#dNo').textContent = r.no;
+  $('#dCar').textContent = r.model;
+  $('#dPeriod').textContent = `${r.location} · ${r.pickupAt.replace('T', ' ')} ~ ${r.returnAt.replace('T', ' ')} (${r.periodText || r.days + '일'})`;
+  $('#dTotal').textContent = won(r.total ?? r.amount) + '원';
+  step(3);
+}
+function payMsg(text, ok) {
+  const el = $('#dPay');
+  el.hidden = !text; el.textContent = text || '';
+  el.style.color = ok ? '#0a7a3d' : 'var(--red)';
+}
+
+// 결제창에서 돌아온 경우: ?pay=ok|fail|close&o=주문번호
+const payBack = qs.get('pay'), payOrder = qs.get('o');
+async function showPayResult() {
+  let d = null;
+  for (let i = 0; i < 8; i++) {
+    try { d = await api('/api/pay/status?o=' + encodeURIComponent(payOrder)); } catch (e) { payMsg(e.message); step(3); return; }
+    // 결제 성공 통지는 키움페이 서버가 따로 보내서 몇 초 늦을 수 있음 → 잠깐 기다리며 다시 확인
+    if (d.paid || payBack !== 'ok') break;
+    if (i === 0) { showDone(d); payMsg('결제 결과를 확인하고 있습니다…', true); }
+    await new Promise((ok) => setTimeout(ok, 2000));
+  }
+  showDone(d);
+  $('#dTotal').previousElementSibling && ($('#dTotal').previousElementSibling.textContent = d.paid ? '결제 금액' : '결제 예정 금액');
+  if (d.paid) {
+    $('#dTitle').textContent = '결제가 완료되었습니다.';
+    payMsg(`${won(d.amount)}원 결제 완료${d.card ? ' · ' + d.card : ''}${d.authNo ? ' (승인번호 ' + d.authNo + ')' : ''}${d.mode === 'DEV' ? ' — 테스트 결제' : ''}`, true);
+    $('#payRetry').hidden = true;
+  } else {
+    $('#dTitle').textContent = '예약 신청은 접수되었습니다.';
+    payMsg(payBack === 'ok' ? '결제 확인이 늦어지고 있습니다. 잠시 후 이 화면을 새로고침하거나 1644-8891로 확인해 주세요.' : payBack === 'close' ? '결제를 취소하셨습니다. 아래 다시 결제하기를 누르거나, 현장에서 결제하실 수 있습니다.' : '결제가 완료되지 않았습니다. 다시 결제하기를 누르거나, 현장에서 결제하실 수 있습니다.');
+    $('#payRetry').hidden = payBack === 'ok';
+  }
+}
+$('#payRetry').addEventListener('click', async () => {
+  const btn = $('#payRetry');
+  setBusy(btn, true, '결제창 여는 중…');
+  try {
+    const r = await api('/api/pay/retry', { method: 'POST', body: { o: payOrder, type: isMobile ? 'M' : 'P' } });
+    await openPay(r.pay);
+  } catch (e) { payMsg(e.message); setBusy(btn, false); }
+});
+
+$('#submitRes').addEventListener('click', () => submitReservation(false));
+$('#payRes').addEventListener('click', () => submitReservation(true));
+async function submitReservation(pay) {
   const f = $('#infoForm');
   const err = $('#infoErr');
   err.textContent = '';
@@ -275,8 +348,8 @@ $('#submitRes').addEventListener('click', async () => {
   if (!/^01\d{9}$/.test(f.phone.value.replace(/\D/g, ''))) return (err.textContent = '휴대폰 번호 11자리를 입력해 주세요. (예: 010-1234-5678)'), f.phone.focus();
   if (f.birth.value && !validBirth(f.birth.value)) return (err.textContent = '생년월일 8자리를 입력해 주세요. (예: 1990-01-01)'), f.birth.focus();
   if (!$('#agree1').checked || !$('#agree2').checked) return (err.textContent = '필수 확인 항목에 체크해 주세요.');
-  const btn = $('#submitRes');
-  setBusy(btn, true, '접수 중…');
+  const btn = $(pay ? '#payRes' : '#submitRes');
+  setBusy(btn, true, pay ? '결제창 여는 중…' : '접수 중…');
   trackFunnel('try');
   try {
     const r = await api('/api/short/reservations', {
@@ -286,15 +359,17 @@ $('#submitRes').addEventListener('click', async () => {
         options: $$('input[name=opt]:checked').map((x) => x.value),
         name: f.name.value, phone: f.phone.value, birth: f.birth.value, license: f.license.value, flight: f.flight.value, request: f.request.value,
         website: f.website.value, agree: true, marketing: $('#agree3').checked,
+        pay, payType: isMobile ? 'M' : 'P',
       },
     });
-    $('#dNo').textContent = r.no;
-    $('#dCar').textContent = r.model;
-    $('#dPeriod').textContent = `${r.location} · ${r.pickupAt.replace('T', ' ')} ~ ${r.returnAt.replace('T', ' ')} (${r.periodText || r.days + '일'})`;
-    $('#dTotal').textContent = won(r.total) + '원';
-    step(3);
     trackConversion('reserve', r.total);
     trackFunnel('done');
+    if (pay && r.pay) {
+      try { await openPay(r.pay); return; } // 결제창으로 페이지가 넘어감
+      catch (e) { r.payError = e.message + ' 예약 신청은 접수되었습니다.'; }
+    }
+    showDone(r);
+    if (pay) payMsg(r.payError || '결제창을 열지 못했습니다. 예약 신청은 접수되었습니다.');
   } catch (e) {
     err.textContent = e.message;
     trackFunnel('fail', e.message);
@@ -302,6 +377,7 @@ $('#submitRes').addEventListener('click', async () => {
   } finally {
     setBusy(btn, false);
   }
-});
+}
 
-search();
+if (payBack && payOrder) showPayResult();
+else search();

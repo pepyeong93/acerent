@@ -14,6 +14,7 @@ import { registerQuoteReview } from './routes/quoteReview.js';
 import { registerCommunity } from './routes/community.js';
 import { registerAdClicks, purgeAdClicks } from './routes/adclicks.js';
 import { registerAds } from './routes/ads.js';
+import { registerPay } from './routes/pay.js';
 import { adsScheduled } from './lib/adsEngine.js';
 import { serveImage } from './routes/upload.js';
 import { legacyRedirect, robotsTxt, sitemapXml } from './lib/legacy.js';
@@ -26,6 +27,7 @@ registerQuoteReview(router);
 registerCommunity(router);
 registerAdClicks(router);
 registerAds(router);
+registerPay(router);
 
 // /api/admin/file 은 폼 POST(페이지 이동)라 JSON 오류 대신 204 로 답하도록 안에서 직접 로그인 확인
 const OPEN_ADMIN = new Set(['/api/admin/me', '/api/admin/setup', '/api/admin/login', '/api/admin/logout', '/api/admin/file']);
