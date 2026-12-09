@@ -185,7 +185,7 @@ function render() {
   $('#classTabs').innerHTML = classes.map((c) => `<button type="button" class="${c === st.cls ? 'on' : ''}" aria-pressed="${c === st.cls}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
   $$('#classTabs button').forEach((b) => b.addEventListener('click', () => { st.cls = b.dataset.c; render(); }));
   // 월렌트(고정 요금제)는 싼 차부터 · '월 60만원' 처럼 크게 보여 줌 (12/7 월렌트 광고 손님 9명 전원이 목록에서 이탈)
-  const isMonthly = (m) => m.fixed && /월렌트/.test(m.planName || '');
+  const isMonthly = (m) => m.fixed && m.planName === '월렌트'; // 30일 월렌트만 (20일 상한 · 45일 일할은 일반 표시)
   const man = (v) => (v % 10000 === 0 ? `${won(v / 10000)}만원` : `${won(v)}원`);
   const list = st.models.filter((m) => st.cls === '전체' || m.class === st.cls);
   if (list.length && list.every(isMonthly)) list.sort((x, y) => x.rent - y.rent);

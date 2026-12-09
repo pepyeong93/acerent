@@ -122,12 +122,33 @@ export function shortKm(model, days) {
   return r10(wk + ((wk / 7) * (days - 7)) / 2);
 }
 
+// 월렌트 가격 기준 상한 (2026-12-09 월렌트 인하 후 20~29일이 30일보다 비싸고, 31일부터 옛 요금표로 급등하던 문제)
+//   30일 미만: 단기 요금(할증 · 주말 · 배회차비 포함)이 월렌트 가격보다 비싸면 월렌트 가격(월렌트 주행거리)으로
+//   30일 초과: 월렌트 가격 ÷ 30 × 일수(100원 단위)보다 비싸면 그 금액으로 (주행거리도 일수 비례)
+function monthCap(model, days) {
+  if (!(model.month_price > 0) || days === MONTH_DAYS) return null;
+  if (days < MONTH_DAYS) return { name: '월렌트 요금', price: model.month_price, km: model.month_km || 0 };
+  return {
+    name: '월렌트 일할',
+    price: Math.round((model.month_price * days) / MONTH_DAYS / 100) * 100,
+    km: model.month_km ? Math.round((model.month_km * days) / MONTH_DAYS / 10) * 10 : 0,
+  };
+}
+
 export function shortQuote(model, pickupAt, returnAt, peaks, hiddenFee = 0) {
   const period = rentalPeriod(pickupAt, returnAt);
   if (!period) return null;
+  const normal = quoteWith(model, pickupAt, returnAt, peaks, hiddenFee, period, fixedPlan(model, period.days));
+  if (normal.fixed) return normal;
+  const cap = monthCap(model, period.days);
+  if (!cap) return normal;
+  const capped = quoteWith(model, pickupAt, returnAt, peaks, 0, period, cap);
+  return capped.shownRent < normal.shownRent ? capped : normal;
+}
+
+function quoteWith(model, pickupAt, returnAt, peaks, hiddenFee, period, plan) {
   const { days, hours } = period;
-  // 주단위렌트(7일) · 월렌트(30일): 차종별 확정 가격 그대로 — 성수기 할증 · 주말 추가 · 배회차비 없음
-  const plan = fixedPlan(model, days);
+  // 주단위렌트(7일) · 월렌트(30일) · 월렌트 상한: 확정 가격 그대로 — 성수기 할증 · 주말 추가 · 배회차비 없음
   const fixed = !!plan;
   if (fixed) hiddenFee = 0;
   const base = fixed ? { rent: plan.price } : shortRent(model, days);
