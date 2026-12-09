@@ -207,7 +207,7 @@ export function registerPublic(r) {
     const [prices, photos, plans] = await Promise.all([
       env.DB.prepare(`SELECT vehicle_id, term, monthly FROM long_prices WHERE dep_pct = 0 AND vehicle_id IN (${q})`).bind(...ids).all(),
       env.DB.prepare(`SELECT vehicle_id, image_key FROM long_photos WHERE vehicle_id IN (${q}) ORDER BY sort, id`).bind(...ids).all(),
-      env.DB.prepare(`SELECT vehicle_id, deposit, term, monthly, km_year, is_main FROM long_plans WHERE vehicle_id IN (${q}) ORDER BY is_main DESC, sort, id`).bind(...ids).all(),
+      env.DB.prepare(`SELECT * FROM long_plans WHERE vehicle_id IN (${q}) ORDER BY is_main DESC, sort, id`).bind(...ids).all(),
     ]);
     const cfg = vs.some((v) => v.price_mode === 'quote') ? await loadQuoteConfig(env.DB) : null;
     // 견적형: 가장 긴 기간 · 보증금 0 · 선납금 0 · 자차 불포함 금액을 대표 가격으로
@@ -224,7 +224,7 @@ export function registerPublic(r) {
         id: v.id, name: v.name, plate: v.show_plate ? v.plate : '', class: v.class, year: v.year, km: v.km, fuel: v.fuel, badge: v.badge, car_value: v.car_value,
         status: v.status, avail_note: v.avail_note, photo: img(firstPhoto.get(v.id)), pricing: pricingOf(v.pricing),
         bases: prices.results.filter((p) => p.vehicle_id === v.id).map((p) => ({ term: p.term, monthly: p.monthly })),
-        mainPlan: v.price_mode === 'quote' ? usedMain(v) : (({ vehicle_id, is_main, ...x }) => x)(plans.results.find((p) => p.vehicle_id === v.id) || {}),
+        mainPlan: v.price_mode === 'quote' ? usedMain(v) : (({ id, vehicle_id, is_main, sort, ...x }) => x)(plans.results.find((p) => p.vehicle_id === v.id) || {}),
         price_mode: v.price_mode,
         maker: v.maker, model_group: v.model_group,
       })),
@@ -238,7 +238,7 @@ export function registerPublic(r) {
     const [prices, photos, plans] = await Promise.all([
       env.DB.prepare('SELECT term, monthly FROM long_prices WHERE vehicle_id = ? AND dep_pct = 0 ORDER BY term DESC').bind(v.id).all(),
       env.DB.prepare('SELECT image_key FROM long_photos WHERE vehicle_id = ? ORDER BY sort, id').bind(v.id).all(),
-      env.DB.prepare('SELECT id, deposit, term, monthly, km_year, buyout, is_main FROM long_plans WHERE vehicle_id = ? ORDER BY sort, id').bind(v.id).all(),
+      env.DB.prepare('SELECT * FROM long_plans WHERE vehicle_id = ? ORDER BY sort, id').bind(v.id).all(),
     ]);
     const { plate, erp_ref, sort, created_at, acq_cost, rv_rates, ...pub } = v;
     let used = null;
@@ -255,7 +255,7 @@ export function registerPublic(r) {
         option_list: jsonList(v.option_list), terms: (() => { try { return JSON.parse(v.terms || '{}'); } catch { return {}; } })(),
       },
       bases: prices.results,
-      plans: v.price_mode === 'quote' ? [] : plans.results,
+      plans: v.price_mode === 'quote' ? [] : plans.results.map((p) => ({ id: p.id, product: p.product || '', deposit: p.deposit, term: p.term, monthly: p.monthly, km_year: p.km_year, buyout: p.buyout, is_main: p.is_main })),
       used,
     });
   });
@@ -344,7 +344,7 @@ export function registerPublic(r) {
     const extra = usedQ
       ? [usedQ.self ? '자차 포함' : '자차 불포함', `만기 인수가 ${won(usedQ.row.buyout)}`].join(' · ')
       : plan
-      ? [plan.km_year ? `연 ${plan.km_year.toLocaleString('ko-KR')}km` : '', planQ.dep > planQ.baseDep ? `보증금 추가 할인 -${won(planQ.depDeduct)}` : '', planQ.pre ? `선납금 차감 -${won(planQ.preDeduct)}` : '', plan.buyout ? `만기 인수가 ${won(plan.buyout)}` : ''].filter(Boolean).join(' · ')
+      ? [plan.product || '', plan.km_year ? `연 ${plan.km_year.toLocaleString('ko-KR')}km` : '', planQ.dep > planQ.baseDep ? `보증금 추가 할인 -${won(planQ.depDeduct)}` : '', planQ.pre ? `선납금 차감 -${won(planQ.preDeduct)}` : '', plan.buyout ? `만기 인수가 ${won(plan.buyout)}` : ''].filter(Boolean).join(' · ')
       : q ? describe(q.p, s) : '';
     const row = {
       no, applicant_type: corp ? 'corp' : 'person', vehicle_id: vehicle ? vehicle.id : null, vehicle_name: vehicle ? vehicle.name : cleanText(b.vehicleWish, 100),

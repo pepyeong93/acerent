@@ -486,7 +486,7 @@ PAGES.posts = async () => {
 PAGES.long = async (arg) => {
   const { items } = await api('/api/admin/long');
   main.innerHTML = `<div class="a-title"><div><h1>중장기 차량</h1><p class="desc">'차량 등록'을 누르고 차량번호를 넣으면 차량이 만들어집니다. 사진 · 이용금액 · 옵션을 넣고 '홈페이지 노출'을 켜면 중장기 목록에 나옵니다.</p></div><button class="btn btn-red btn-sm" id="newCar">+ 차량 등록</button></div>
-<div class="box scroll-x"><table class="a-table" style="min-width:860px"><thead><tr><th>사진</th><th>차량</th><th>차량번호</th><th class="num">사진</th><th class="num">대표 월 렌트료</th><th>출고여부</th><th>노출</th></tr></thead>
+<div class="box scroll-x"><table class="a-table" style="min-width:1000px"><thead><tr><th>사진</th><th>차량</th><th>차량번호</th><th class="num">사진</th><th class="num">대표 월 렌트료</th><th>출고여부</th><th>노출</th></tr></thead>
 <tbody>${items.length ? items.map((v) => `<tr class="click ${+arg === v.id ? 'sel' : ''}" data-id="${v.id}"><td>${v.photo ? `<img class="thumb" src="${esc(v.photo)}" alt="">` : '<span class="thumb empty">사진 없음</span>'}</td>
 <td>${v.kind === 'new' ? '<span class="red" style="font-size:12px;font-weight:600">[신차] </span>' : ''}<strong>${esc(v.name)}</strong><br><span class="hint">${[v.maker, v.model_group, v.year ? v.year + '년식' : '', v.km ? won(v.km) + 'km' : ''].filter(Boolean).map(esc).join(' · ')}</span></td>
 <td>${esc(v.plate || '-')}</td><td class="num">${v.photo_n}</td><td class="num">${v.price_mode === 'quote' ? (v.acq_cost ? '견적형' : '<span class="red">견적형 · 취득원가 미입력</span>') : v.main_monthly ? won(v.main_monthly) + '원' : v.plan_n ? '-' : '<span class="red">미입력</span>'}</td>
@@ -580,6 +580,7 @@ async function carEditor(id) {
   const man = (n) => (n ? String(Math.round(n / 10000)) : ''); // 원 → 만원
   const plans = d.plans.length ? d.plans : [12, 24, 36, 48, 60].map((term, i) => ({ term, deposit: 0, monthly: 0, km_year: 30000, buyout: 0, is_main: i === 2 ? 1 : 0 }));
   const planRow = (p = {}, i = 0) => `<tr><td style="text-align:center"><input type="radio" name="pMain" ${p.is_main ? 'checked' : ''} aria-label="메인 가격"></td>
+<td><input class="input" data-k="product" value="${esc(p.product || "")}" placeholder="예: 일반상품" style="min-width:120px"></td>
 <td><div class="u"><input class="input" data-k="deposit" inputmode="numeric" value="${man(p.deposit)}" placeholder="250"><span>만원</span></div></td>
 <td><div class="u"><input class="input" data-k="term" inputmode="numeric" value="${p.term || ''}" placeholder="36"><span>개월</span></div></td>
 <td><div class="u"><input class="input" data-k="monthly" inputmode="numeric" value="${p.monthly ? won(p.monthly) : ''}" placeholder="800,000"><span>원</span></div></td>
@@ -626,7 +627,7 @@ async function carEditor(id) {
 
 <div id="pBlock">
 <h3>이용금액 <span class="hint" style="font-weight:400">메인 가격으로 고른 줄이 목록에 대표 가격으로 나옵니다. 월 렌트료는 부가세 포함. 여기 보증금은 '기본 보증금'이고, 고객이 보증금을 더 넣거나 선납금을 넣으면 '견적 설정'의 보증금 · 선납금 금리로 계산한 만큼 월 렌트료가 내려갑니다. 보증금 · 선납금 % 버튼은 위 신차가격 기준입니다.</span></h3>
-<div class="scroll-x" style="padding:0 18px"><table class="a-table plans" style="min-width:860px"><thead><tr><th style="width:60px">메인</th><th>보증금</th><th>계약 기간</th><th>월 렌트료</th><th>연간 주행거리</th><th>만기 인수가 (선택)</th><th></th></tr></thead><tbody id="planBody">${plans.map(planRow).join('')}</tbody></table>
+<div class="scroll-x" style="padding:0 18px"><table class="a-table plans" style="min-width:860px"><thead><tr><th style="width:60px">메인</th><th>상품 구분 (선택)</th><th>보증금</th><th>계약 기간</th><th>월 렌트료</th><th>연간 주행거리</th><th>만기 인수가 (선택)</th><th></th></tr></thead><tbody id="planBody">${plans.map(planRow).join('')}</tbody></table>
 <button type="button" class="btn btn-xs" id="planAdd" style="margin:8px 0 0">+ 줄 추가</button></div>
 </div>
 
@@ -713,7 +714,7 @@ ${inp('t_dedNote', t.dedNote, '예: 수입차 및 렌트비 100만원 이상 차
     $$('#planBody tr', box)
       .map((tr) => {
         const g = (k) => ($(`[data-k="${k}"]`, tr).value || '').replace(/,/g, '').trim();
-        return { deposit: Math.round(+g('deposit') * 10000) || 0, term: +g('term') || 0, monthly: +g('monthly') || 0, km_year: Math.round(+g('km_year') * 10000) || 0, buyout: Math.round(+g('buyout') * 10000) || 0, is_main: $('input[name="pMain"]', tr).checked };
+        return { product: ($('[data-k="product"]', tr).value || '').trim(), deposit: Math.round(+g('deposit') * 10000) || 0, term: +g('term') || 0, monthly: +g('monthly') || 0, km_year: Math.round(+g('km_year') * 10000) || 0, buyout: Math.round(+g('buyout') * 10000) || 0, is_main: $('input[name="pMain"]', tr).checked };
       })
       .filter((p) => p.term || p.monthly);
 

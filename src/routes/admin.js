@@ -446,16 +446,24 @@ export function registerAdmin(r) {
   r.put('/api/admin/long/:id/plans', async ({ env, params, request }) => {
     const id = int(params.id);
     const b = await readJson(request);
-    const list = (Array.isArray(b.plans) ? b.plans : []).slice(0, 12)
-      .map((p) => ({ deposit: Math.max(0, int(p.deposit)), term: int(p.term), monthly: int(p.monthly), km_year: Math.max(0, int(p.km_year)), buyout: Math.max(0, int(p.buyout)), is_main: p.is_main ? 1 : 0 }))
+    const list = (Array.isArray(b.plans) ? b.plans : []).slice(0, 24)
+      .map((p) => ({ product: cleanText(p.product, 30), deposit: Math.max(0, int(p.deposit)), term: int(p.term), monthly: int(p.monthly), km_year: Math.max(0, int(p.km_year)), buyout: Math.max(0, int(p.buyout)), is_main: p.is_main ? 1 : 0 }))
       .filter((p) => p.term > 0 && p.term <= 120 && p.monthly > 0);
     if (list.length && !list.some((p) => p.is_main)) list[0].is_main = 1;
     let mainSeen = false;
     for (const p of list) { if (p.is_main && mainSeen) p.is_main = 0; if (p.is_main) mainSeen = true; }
-    await env.DB.batch([
+    const save = (withProduct) => env.DB.batch([
       env.DB.prepare('DELETE FROM long_plans WHERE vehicle_id = ?').bind(id),
-      ...list.map((p, i) => env.DB.prepare('INSERT INTO long_plans (vehicle_id, deposit, term, monthly, km_year, buyout, is_main, sort) VALUES (?,?,?,?,?,?,?,?)').bind(id, p.deposit, p.term, p.monthly, p.km_year, p.buyout, p.is_main, i + 1)),
+      ...list.map((p, i) => withProduct
+        ? env.DB.prepare('INSERT INTO long_plans (vehicle_id, product, deposit, term, monthly, km_year, buyout, is_main, sort) VALUES (?,?,?,?,?,?,?,?,?)').bind(id, p.product, p.deposit, p.term, p.monthly, p.km_year, p.buyout, p.is_main, i + 1)
+        : env.DB.prepare('INSERT INTO long_plans (vehicle_id, deposit, term, monthly, km_year, buyout, is_main, sort) VALUES (?,?,?,?,?,?,?,?)').bind(id, p.deposit, p.term, p.monthly, p.km_year, p.buyout, p.is_main, i + 1)),
     ]);
+    // product 칸(0052)이 아직 없는 DB에서도 저장되게
+    try { await save(true); } catch (e) {
+      if (!/product/i.test(String(e && e.message))) throw e;
+      if (list.some((p) => p.product)) throw bad('상품 구분 칸이 아직 DB에 없습니다. 마이그레이션 0052 적용 후 다시 저장해 주세요.');
+      await save(false);
+    }
     return json({ ok: true, count: list.length });
   });
   r.patch('/api/admin/long/:id', async ({ env, params, request }) => {

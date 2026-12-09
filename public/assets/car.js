@@ -163,16 +163,19 @@ if (P.maintAddFee > 0) {
 
 // ── 이용금액 줄 고르기 (PLAN) ──
 const man = (n) => (n >= 10000 && n % 10000 === 0 ? won(n / 10000) + '만원' : n ? W(n) : '없음');
-const planLabel = (p) => `${p.term}개월 · 보증금 ${p.deposit ? man(p.deposit) : '없음'}${p.km_year ? ' · 연 ' + (p.km_year / 10000) + '만km' : ''}`;
+const HASPROD = plans.some((p) => p.product);
+const planLabel = (p) => `${p.product ? p.product + ' · ' : ''}${p.term}개월 · 보증금 ${p.deposit ? man(p.deposit) : '없음'}${p.km_year ? ' · 연 ' + (p.km_year / 10000) + '만km' : ''}`;
 const curPlan = () => plans.find((p) => p.id === st.planId) || plans.find((p) => p.is_main) || plans[0];
 function drawPlans() {
+  const th = document.querySelector('#secPlans thead tr');
+  if (HASPROD && th && !th.querySelector('.th-prod')) th.children[0].insertAdjacentHTML('afterend', '<th scope="col" class="th-prod">상품</th>');
   const cp = curPlan();
   $('#planRows').innerHTML = plans
-    .map((p) => `<tr class="${p.id === cp.id ? 'on' : ''} ${p.is_main ? 'main' : ''}" data-p="${p.id}"><td><input type="radio" name="plan" ${p.id === cp.id ? 'checked' : ''} aria-label="${esc(planLabel(p))}"></td><td>${p.term}개월</td><td>${p.deposit ? man(p.deposit) : '없음'}</td><td>${p.km_year ? '연 ' + won(p.km_year) + 'km' : '-'}</td><td style="text-align:right;font-weight:700">${adjRow(p).month !== p.monthly ? `<s class="muted small" style="font-weight:400">${W(p.monthly)}</s> ` : ''}${W(adjRow(p).month)}</td><td style="text-align:right">${p.buyout ? man(p.buyout) : '-'}</td></tr>`)
+    .map((p) => `<tr class="${p.id === cp.id ? 'on' : ''} ${p.is_main ? 'main' : ''}" data-p="${p.id}"><td><input type="radio" name="plan" ${p.id === cp.id ? 'checked' : ''} aria-label="${esc(planLabel(p))}"></td>${HASPROD ? `<td style="font-weight:700">${esc(p.product || '-')}</td>` : ''}<td>${p.term}개월</td><td>${p.deposit ? man(p.deposit) : '없음'}</td><td>${p.km_year ? '연 ' + won(p.km_year) + 'km' : '-'}</td><td style="text-align:right;font-weight:700">${adjRow(p).month !== p.monthly ? `<s class="muted small" style="font-weight:400">${W(p.monthly)}</s> ` : ''}${W(adjRow(p).month)}</td><td style="text-align:right">${p.buyout ? man(p.buyout) : '-'}</td></tr>`)
     .join('');
   $$('#planRows tr').forEach((tr) => tr.addEventListener('click', () => { st.planId = +tr.dataset.p; update(); }));
   $('#terms').innerHTML = plans
-    .map((p) => `<li><button type="button" class="${p.id === cp.id ? 'on' : ''}" aria-pressed="${p.id === cp.id}" data-pp="${p.id}"><span style="text-align:left;font-size:14px">${p.term}개월<br><span class="small muted">보증금 ${adjRow(p).dep ? man(adjRow(p).dep) : '없음'}</span></span><strong>${won(adjRow(p).month)}원</strong></button></li>`)
+    .map((p) => `<li><button type="button" class="${p.id === cp.id ? 'on' : ''}" aria-pressed="${p.id === cp.id}" data-pp="${p.id}"><span style="text-align:left;font-size:14px">${p.product ? `<span class="small" style="font-weight:700">${esc(p.product)}</span><br>` : ''}${p.term}개월<br><span class="small muted">보증금 ${adjRow(p).dep ? man(adjRow(p).dep) : '없음'}</span></span><strong>${won(adjRow(p).month)}원</strong></button></li>`)
     .join('');
   $$('#terms button').forEach((b) => b.addEventListener('click', () => { st.planId = +b.dataset.pp; update(); }));
 }
