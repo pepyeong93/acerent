@@ -6,8 +6,9 @@
 .area-hero ul { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; color: #ddd; font-size: 15px; }
 .area-hero li::before { content: "✓ "; color: #FFD200; }
 .area-form { background: #F6F6F6; border: 1px solid var(--line); border-top: 0; padding: 18px 24px; display: grid; grid-template-columns: 1.2fr 1fr 1fr auto; gap: 10px; align-items: end; }
+.area-form > * { min-width: 0; }
 .area-form label { display: block; font-size: 13px; color: #555; margin-bottom: 4px; }
-.area-form select, .area-form input { width: 100%; height: 46px; border: 1px solid #BBB; padding: 0 10px; font-size: 15px; background: #fff; border-radius: 2px; }
+.area-form select, .area-form input { box-sizing: border-box; max-width: 100%; min-width: 0; width: 100%; height: 46px; border: 1px solid #BBB; padding: 0 10px; font-size: 15px; background: #fff; border-radius: 2px; }
 .area-form .btn { height: 46px; padding: 0 22px; white-space: nowrap; }
 .area-form .err { grid-column: 1 / -1; color: var(--red); font-size: 14px; margin: 0; min-height: 0; }
 .area-sec { margin: 40px 0 0; }
