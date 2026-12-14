@@ -107,7 +107,7 @@ export function registerPublic(r) {
 
   // 단기: 지금 기간엔 마감인 차종이 언제부터 되는지 (같은 기간 길이로 대여일을 1~28일 뒤로 옮겨 조회)
   //   광고 문구의 차(예: 레이 월 55만원)가 마감이면 목록에서 사라져 광고와 다르게 보이던 문제 (2026-12-14 이탈 분석)
-  //   → 화면에 '○월 ○일부터 가능' 회색 카드로 보여 주고, 누르면 그 날짜로 다시 조회. 10분 캐시
+  //   → 화면에 '○월 ○일부터 가능' 회색 카드로 보여 주고, 누르면 그 날짜로 다시 조회. 30분 캐시
   r.get('/api/short/upcoming', async ({ env, url, ctx }) => {
     const cache = typeof caches !== 'undefined' ? caches.default : null;
     const cacheKey = new Request(url.toString(), { method: 'GET' });
@@ -129,15 +129,19 @@ export function registerPublic(r) {
     const want = results.filter((m) => !(now.get(m.id) > 0));
     const found = new Map();
     if (want.length) {
-      const SHIFTS = [1, 2, 3, 4, 5, 7, 10, 14, 21, 28];
-      const probes = await Promise.all(
-        SHIFTS.map((d) => availableByModel(env, { from: shift(from, d), to: shift(to, d), locationId }).then((r) => r.counts).catch(() => null))
+      // ERP 조회를 한 번에 많이 하면 느려서(10번 동시 → 12~38초) 2단계로: 1 · 3 · 7 · 14 · 28일 뒤 → 찾은 구간 사이 하루씩 더
+      const probe = (days) => Promise.all(
+        days.map((d) => availableByModel(env, { from: shift(from, d), to: shift(to, d), locationId }).then((r) => [d, r.counts]).catch(() => [d, null]))
       );
-      SHIFTS.forEach((d, i) => {
-        const c = probes[i];
-        if (!c) return;
-        for (const m of want) if (!found.has(m.id) && c.get(m.id) > 0) found.set(m.id, d);
-      });
+      const STEP1 = [1, 3, 7, 14, 28];
+      const REFINE = { 3: [2], 7: [5], 14: [10], 28: [21] };
+      const hits = new Map(); // 차종 → 되는 일수 목록
+      const mark = (rows) => { for (const [d, c] of rows) if (c) for (const m of want) if (c.get(m.id) > 0) hits.set(m.id, [...(hits.get(m.id) || []), d]); };
+      mark(await probe(STEP1));
+      const more = new Set();
+      for (const list of hits.values()) for (const d of REFINE[Math.min(...list)] || []) more.add(d);
+      if (more.size) mark(await probe([...more]));
+      for (const [id, list] of hits) found.set(id, Math.min(...list));
     }
     const models = want
       .filter((m) => found.has(m.id))
@@ -149,7 +153,7 @@ export function registerPublic(r) {
           from: f2, to: t2, rent: sr.shownRent, rentLabel: sr.shownLabel, fixed: sr.fixed, planName: sr.planName, kmText: sr.kmText,
         };
       });
-    const res = json({ models }, 200, { 'cache-control': 'public, max-age=600' });
+    const res = json({ models }, 200, { 'cache-control': 'public, max-age=1800' });
     if (cache && ctx) ctx.waitUntil(cache.put(cacheKey, res.clone()).catch(() => {}));
     return res;
   });
