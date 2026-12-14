@@ -86,7 +86,31 @@
   #classTabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   #classTabs button { flex: none; height: 40px; padding: 0 12px; }
   .short-layout { padding-top: 12px; }
+  /* 휴대폰 첫 화면에 차가 바로 보이게 (2026-12-14: 첫 화면이 안내 · 검색칸으로 꽉 차 차가 0대 보였음) */
+  .page-head .steps { display: none; }
+  .page-head h1 { font-size: 19px; margin: 0; }
+  .promo { padding: 10px 12px; border-left-width: 4px; }
+  .promo .year-badge { font-size: 12px; padding: 2px 6px; margin-bottom: 4px; }
+  .promo strong { font-size: 17px; }
+  .promo ul { margin-top: 4px; font-size: 12px; gap: 2px 10px; }
+  .search-sum { padding: 6px 10px; font-size: 13px; }
+  .search-sum button { height: 32px; }
+  #classTabs button { height: 36px; }
+  /* 차 카드: 사진 왼쪽 · 설명 오른쪽, 가격과 선택 버튼은 한 줄 */
+  .car-row { display: grid; grid-template-columns: 112px 1fr; gap: 6px 12px; padding: 14px 0; align-items: start; }
+  .car-row .photo img { width: 112px; height: 74px; }
+  .car-row .info { gap: 3px; }
+  .car-row .info strong { font-size: 16px !important; }
+  .car-row .info .small { font-size: 12px; line-height: 1.45; }
+  .car-row .pay { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; }
+  .car-row .pay .small { flex: 1 1 100%; }
+  .car-row .pay strong { font-size: 20px !important; }
+  .car-row .pay .btn { width: auto !important; flex: 0 0 130px; margin-top: 0 !important; }
 }
+/* 지금 기간엔 마감 · 며칠 뒤 가능한 차 (광고 가격의 차가 목록에서 사라지지 않게) */
+.car-row.soon .photo, .car-row.soon .info > :not(.soon-when) { opacity: .55; }
+.car-row.soon .pay strong { color: #888 !important; }
+.soon-when { display: inline-block; align-self: flex-start; background: #FFF3C4; color: var(--ink); font-weight: 700; font-size: 13px; padding: 2px 6px; border-radius: 2px; }
 </style>
 
 <div class="wrap page-head" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">

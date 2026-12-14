@@ -156,6 +156,7 @@ async function search() {
     const r = prefetch && prefetch.url === url ? await prefetch.p : await api(url);
     prefetch = null;
     st.models = r.models;
+    st.upcoming = [];
     st.days = r.days;
     st.hours = r.hours || 0;
     st.periodText = r.periodText || `${r.days}일`;
@@ -167,6 +168,13 @@ async function search() {
     promo();
     searchSum();
     trackFunnel(st.models.length ? 'list' : 'empty', st.models.length ? st.models.length + '대' : '차량 없음');
+    // 마감 차종이 며칠 뒤에 되는지 (목록을 먼저 보여 주고 뒤이어 붙임)
+    if (r.soldOut && r.soldOut.length) {
+      const key = url;
+      api(`/api/short/upcoming?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&location=${$('#loc').value}`)
+        .then((u) => { if (searchUrl($('#from').value, $('#to').value, $('#loc').value) !== key) return; st.upcoming = u.models || []; if (st.upcoming.length) render(); })
+        .catch(() => {});
+    }
   } catch (e) {
     prefetch = null;
     st.models = [];
@@ -188,12 +196,23 @@ function render() {
   const isMonthly = (m) => m.fixed && m.planName === '월렌트'; // 30일 월렌트만 (20일 상한 · 45일 일할은 일반 표시)
   const man = (v) => (v % 10000 === 0 ? `${won(v / 10000)}만원` : `${won(v)}원`);
   const list = st.models.filter((m) => st.cls === '전체' || m.class === st.cls);
-  if (list.length && list.every(isMonthly)) list.sort((x, y) => x.rent - y.rent);
+  const monthly = list.length > 0 && list.every(isMonthly);
   $('#availCount').textContent = list.reduce((s, m) => s + m.left, 0);
-  $('#carList').innerHTML = list.length
-    ? list
+  // 마감 차(며칠 뒤 가능)는 차를 고르기 전에만 · 월렌트는 가격순 안에 섞고, 그 밖에는 맨 뒤에
+  const soon = st.modelId ? [] : (st.upcoming || []).filter((u) => st.cls === '전체' || u.class === st.cls).map((u) => ({ ...u, soon: true }));
+  const rows = monthly ? [...list, ...soon].sort((x, y) => x.rent - y.rent) : [...list, ...soon];
+  const md = (v) => { const d = new Date(v.slice(0, 10) + 'T00:00:00Z'); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})`; };
+  const soonCard = (u) => `<article class="car-row soon">
+<div class="photo"><img src="${esc(u.image || classImage(u.class))}" alt="${esc(u.maker + ' ' + u.name)}" loading="lazy" style="object-fit:contain;background:#fff"></div>
+<div class="info"><span class="small muted">${[u.class, u.fuel, u.seats ? u.seats + '인승' : ''].filter(Boolean).map(esc).join(' · ')}</span><strong style="font-size:18px">${esc(u.maker)} ${esc(u.name)}</strong>
+<span class="soon-when">이 날짜는 마감 · ${md(u.from)}부터 가능</span>${u.kmText ? `<span class="small muted">${isMonthly(u) ? '한 달 주행' : '주행 가능 거리'} ${esc(u.kmText)}</span>` : ''}</div>
+<div class="pay">${isMonthly(u) ? `<span class="small muted">한 달 대여료</span><strong style="font-size:24px">월 ${man(u.rent)}</strong>` : `<span class="small muted">${md(u.from)}부터 ${esc(st.periodText)}</span><strong>${won(u.rent)}원</strong>`}
+<button type="button" class="btn btn-block" style="height:42px;margin-top:8px" data-soon="${u.id}">${md(u.from)}부터로 보기</button></div>
+</article>`;
+  $('#carList').innerHTML = rows.length
+    ? rows
         .map(
-          (m) => `<article class="car-row ${st.modelId && m.id !== st.modelId ? 'other' : ''}">
+          (m) => m.soon ? soonCard(m) : `<article class="car-row ${st.modelId && m.id !== st.modelId ? 'other' : ''}">
 <div class="photo"><img src="${esc(m.image || classImage(m.class))}" alt="${esc(m.maker + ' ' + m.name)}" loading="lazy" style="object-fit:contain;background:#fff"></div>
 <div class="info"><span class="small muted">${[m.class, m.fuel, m.seats ? m.seats + '인승' : ''].filter(Boolean).map(esc).join(' · ')}</span><strong style="font-size:18px">${esc(m.maker)} ${esc(m.name)}</strong>
 ${m.features ? `<span class="small muted">${esc(m.features)}</span>` : ''}${isMonthly(m) ? (m.kmText ? `<span class="small" style="font-weight:700">한 달 주행 ${esc(m.kmText)}</span>` : '') : `<span class="small muted">${m.samples ? `대여료 ${m.samples.map(([d, v]) => `${d}일 ${won(v)}`).join(' · ')}` : `1일 요금 1~2일 ${won(m.tiers[0])} · 3~4일 ${won(m.tiers[1])} · 5~6일 ${won(m.tiers[2])} · 7일째부터 ${won(m.tiers[3])}`}</span>${m.kmText ? `<span class="small" style="font-weight:700">${esc(m.planName)} 주행 가능 거리 ${esc(m.kmText)}</span>` : ''}`}<span class="small red" style="font-weight:700">잔여 ${m.left}대</span></div>
@@ -203,6 +222,17 @@ ${m.features ? `<span class="small muted">${esc(m.features)}</span>` : ''}${isMo
         )
         .join('') + (st.modelId ? '<div class="show-all" style="justify-content:center;padding:14px 0"><button type="button" class="btn" id="showAll" style="height:42px">다른 차량 보기</button></div>' : '')
     : '<p class="empty">선택하신 기간에 예약 가능한 차량이 없습니다. 날짜를 바꾸거나 1644-8891로 문의해 주세요.</p>';
+  // 마감 차: 그 차가 되는 날짜로 대여 · 반납 일시를 옮겨 다시 조회 (기간 길이는 그대로)
+  $$('#carList button[data-soon]').forEach((b) => b.addEventListener('click', () => {
+    const u = (st.upcoming || []).find((x) => String(x.id) === b.dataset.soon);
+    if (!u) return;
+    trackFunnel('soon', u.name);
+    $('#from').value = u.from;
+    $('#to').value = u.to;
+    syncTo(false);
+    search();
+    $('#carList').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
   $$('#carList button[data-id]').forEach((b) => b.addEventListener('click', () => {
     st.modelId = +b.dataset.id;
     render();

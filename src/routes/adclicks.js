@@ -12,7 +12,7 @@ export async function purgeAdClicks(env) {
   await env.DB.prepare(`DELETE FROM ad_funnel WHERE created_at < datetime('now', ?)`).bind(`-${KEEP_DAYS} days`).run();
 }
 
-const FUNNEL_STEPS = new Set(['land', 'list', 'empty', 'select', 'info', 'try', 'fail', 'done', 'call', 'talk']);
+const FUNNEL_STEPS = new Set(['soon', 'land', 'list', 'empty', 'select', 'info', 'try', 'fail', 'done', 'call', 'talk']);
 
 export function registerAdClicks(r) {
   // 광고 손님 예약 단계 기록 (고객 화면 common.js trackFunnel, 광고 유입만) — migrations/0050_ad_funnel.sql

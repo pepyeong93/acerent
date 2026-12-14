@@ -105,6 +105,55 @@ export function registerPublic(r) {
     return res;
   });
 
+  // 단기: 지금 기간엔 마감인 차종이 언제부터 되는지 (같은 기간 길이로 대여일을 1~28일 뒤로 옮겨 조회)
+  //   광고 문구의 차(예: 레이 월 55만원)가 마감이면 목록에서 사라져 광고와 다르게 보이던 문제 (2026-12-14 이탈 분석)
+  //   → 화면에 '○월 ○일부터 가능' 회색 카드로 보여 주고, 누르면 그 날짜로 다시 조회. 10분 캐시
+  r.get('/api/short/upcoming', async ({ env, url, ctx }) => {
+    const cache = typeof caches !== 'undefined' ? caches.default : null;
+    const cacheKey = new Request(url.toString(), { method: 'GET' });
+    if (cache) { const hit = await cache.match(cacheKey).catch(() => null); if (hit) return hit; }
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    const locationId = int(url.searchParams.get('location'));
+    if (!isLocalDateTime(from) || !isLocalDateTime(to)) throw bad('대여·반납 일시를 확인해 주세요.');
+    const span = Date.parse(to + ':00Z') - Date.parse(from + ':00Z');
+    if (!(span > 0)) throw bad('반납 일시는 대여 일시보다 뒤여야 합니다.');
+    const shift = (v, d) => new Date(Date.parse(v + ':00Z') + d * 86400000).toISOString().slice(0, 16);
+    const [{ counts: now }, peaks, loc, { results }] = await Promise.all([
+      availableSafe(env, { from, to, locationId }),
+      loadPeaks(env.DB),
+      locationId ? env.DB.prepare('SELECT fee FROM locations WHERE id = ? AND active = 1').bind(locationId).first() : null,
+      env.DB.prepare('SELECT * FROM short_models WHERE active = 1 ORDER BY sort, id').all(),
+    ]);
+    const fee = (loc && loc.fee) || 0;
+    const want = results.filter((m) => !(now.get(m.id) > 0));
+    const found = new Map();
+    if (want.length) {
+      const SHIFTS = [1, 2, 3, 4, 5, 7, 10, 14, 21, 28];
+      const probes = await Promise.all(
+        SHIFTS.map((d) => availableByModel(env, { from: shift(from, d), to: shift(to, d), locationId }).then((r) => r.counts).catch(() => null))
+      );
+      SHIFTS.forEach((d, i) => {
+        const c = probes[i];
+        if (!c) return;
+        for (const m of want) if (!found.has(m.id) && c.get(m.id) > 0) found.set(m.id, d);
+      });
+    }
+    const models = want
+      .filter((m) => found.has(m.id))
+      .map((m) => {
+        const f2 = shift(from, found.get(m.id)), t2 = shift(to, found.get(m.id));
+        const sr = shortQuote(m, f2, t2, peaks, fee);
+        return {
+          id: m.id, maker: m.maker, name: m.name, class: m.class, fuel: m.fuel, seats: m.seats, image: img(m.image_key),
+          from: f2, to: t2, rent: sr.shownRent, rentLabel: sr.shownLabel, fixed: sr.fixed, planName: sr.planName, kmText: sr.kmText,
+        };
+      });
+    const res = json({ models }, 200, { 'cache-control': 'public, max-age=600' });
+    if (cache && ctx) ctx.waitUntil(cache.put(cacheKey, res.clone()).catch(() => {}));
+    return res;
+  });
+
   // 단기: 예약 신청
   r.post('/api/short/reservations', async ({ env, request, ctx, url }) => {
     const b = await readJson(request);
