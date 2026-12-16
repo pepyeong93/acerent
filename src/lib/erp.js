@@ -10,6 +10,18 @@ function erpEnabled(env) {
 }
 
 async function erpFetch(env, path, init = {}) {
+  const method = String(init.method || 'GET').toUpperCase();
+  if (method !== 'GET') return erpFetchOnce(env, path, init);
+  try {
+    return await erpFetchOnce(env, path, init);
+  } catch (e) {
+    // 일시적인 ERP 오류(네트워크 · 5xx)는 한 번 더 시도 (2026-12-16, 광고 손님 조회 실패 대비)
+    await new Promise((r) => setTimeout(r, 600));
+    return erpFetchOnce(env, path, init);
+  }
+}
+
+async function erpFetchOnce(env, path, init = {}) {
   const url = env.ERP_API_BASE.replace(/\/$/, '') + path;
   const res = await fetch(url, {
     ...init,

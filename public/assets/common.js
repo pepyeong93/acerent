@@ -6,9 +6,14 @@ export async function api(path, opts = {}) {
     init.body = JSON.stringify(opts.body);
   }
   const res = await fetch(path, init);
-  let data = {};
-  try { data = await res.json(); } catch {}
-  if (!res.ok) throw new Error(data.error || '요청을 처리하지 못했습니다.');
+  let data = {}, isJson = true;
+  try { data = await res.json(); } catch { isJson = false; }
+  if (!res.ok) {
+    const err = new Error(data.error || '요청을 처리하지 못했습니다.');
+    err.status = res.status;
+    err.raw = !isJson; // Cloudflare 오류 페이지 등 JSON 이 아닌 응답
+    throw err;
+  }
   return data;
 }
 

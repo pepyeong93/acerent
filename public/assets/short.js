@@ -153,7 +153,13 @@ async function search() {
   searchSum();
   try {
     const url = searchUrl(from, to, $('#loc').value);
-    const r = prefetch && prefetch.url === url ? await prefetch.p : await api(url);
+    const retryable = (e) => !e.status || e.status >= 500 || e.raw;
+    const r = await (prefetch && prefetch.url === url ? prefetch.p : api(url)).catch(async (e) => {
+      if (!retryable(e)) throw e;
+      trackFunnel('retry', `[${e.status || 'net'}${e.raw ? ' html' : ''} loc${$('#loc').value}] ${e.message}`);
+      await new Promise((ok) => setTimeout(ok, 1000));
+      return api(url + '&retry=1');
+    });
     prefetch = null;
     st.models = r.models;
     st.upcoming = [];
@@ -181,7 +187,7 @@ async function search() {
     promo();
     $('#period').textContent = '-';
     $('#carList').innerHTML = `<p class="empty">${esc(e.message)}</p>`;
-    trackFunnel('empty', e.message);
+    trackFunnel('empty', `[${e.status || 'net'}${e.raw ? ' html' : ''} loc${$('#loc').value}] ${e.message}`);
     $('#availCount').textContent = '0';
     summary();
   }
