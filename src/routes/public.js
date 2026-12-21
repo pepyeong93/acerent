@@ -18,12 +18,12 @@ const jsonList = (s) => { try { const a = JSON.parse(s || '[]'); return Array.is
 // 단기 예약 부가 옵션 (화면 short.html 의 체크박스와 같게 유지)
 const SHORT_OPTIONS = ['추가 운전자'];
 
-// rentcarerp 연결이 잠시 안 될 때는 오류 대신 안내 문구
+// 차량 조회가 잠시 안 될 때는 오류 대신 안내 문구
 async function availableSafe(env, args) {
   try {
     return await availableByModel(env, args);
   } catch (e) {
-    console.error('rentcarerp 조회 실패', e);
+    console.error('차량 조회 실패', e);
     throw new HttpError(503, '실시간 차량 조회가 잠시 안 됩니다. 1644-8891로 전화 주시면 바로 예약해 드립니다.');
   }
 }
@@ -90,7 +90,7 @@ export function registerPublic(r) {
         const sr = shortQuote(m, from, to, peaks, fee);
         models.push({
           id: m.id, maker: m.maker, name: m.name, class: m.class, fuel: m.fuel, seats: m.seats,
-          features: m.features, rent: sr.shownRent, rentLabel: sr.shownLabel, left: n, image: img(m.image_key),
+          features: m.features, rent: sr.shownRent, rentLabel: sr.shownLabel, image: img(m.image_key),
           weekendFee: m.weekend_fee || 0,
           insLimit: m.self_ins_limit || 0,
           fixed: sr.fixed, planName: sr.planName, kmLimit: sr.kmLimit, overKmFee: sr.overKmFee, kmText: sr.kmText,

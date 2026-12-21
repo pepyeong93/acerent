@@ -73,7 +73,7 @@ async function boot() {
   $('#loginView').hidden = true;
   $('#appView').hidden = false;
   $('#whoami').textContent = `${me.name || me.username} 님`;
-  api('/api/admin/settings').then((s) => ($('#erpState').textContent = s.erpEnabled ? '● rentcarerp 연동 중' : 'rentcarerp 연동 전 (임시 차량 목록 사용)')).catch(() => {});
+  api('/api/admin/settings').then((s) => ($('#erpState').textContent = s.erpEnabled ? '● rentcarerp 연동 중' : '')).catch(() => {});
   refreshCounts();
   route();
 }
@@ -203,7 +203,7 @@ ${d ? `<div class="stats"><div><span>확정 대기</span><strong class="red">${d
 <dt>기간</dt><dd>${dt(x.pickup_at)} ~ ${dt(x.return_at)} · ${x.days}일${x.extra_hours ? ` ${x.extra_hours}시간` : ''}</dd><dt>보험</dt><dd>${esc(x.insurance_name || '-')} ${x.insurance_amt ? `(${won(x.insurance_amt)}원)` : ''}</dd>
 <dt>옵션</dt><dd>${esc(JSON.parse(x.options || '[]').join(', ') || '-')}</dd><dt>예상 요금</dt><dd><strong>${won(x.total_amt)}원</strong></dd>
 <dt>항공편</dt><dd>${esc(x.flight || '-')}</dd><dt>요청 사항</dt><dd>${esc(x.request || '-')}</dd>
-<dt>ERP 반영</dt><dd>${x.erp_synced ? 'rentcarerp 가예약 완료' : '미반영'}</dd></dl></div>
+</dl></div>
 <div class="r" style="display:flex;flex-direction:column;gap:10px">
 <label class="field">상태<select class="select" id="dStatus">${opts(Object.entries(RES_ST).map(([k, v]) => [k, v[0]]), x.status)}</select></label>
 <label class="field">배정 차량 (차량번호)<input class="input" id="dVeh" value="${esc(x.vehicle_ref)}"></label>
@@ -521,7 +521,7 @@ function registerByPlate() {
   wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="rpT" style="max-width:420px">
 <h2 id="rpT" style="font-size:17px">차량 등록</h2>
 <label class="field">차량번호<input class="input" id="rpPlate" placeholder="예: 109허7586" autocomplete="off" style="font-size:18px;height:48px"></label>
-<p class="hint" style="margin:0">이미 등록된 번호면 그 차량이 열립니다. rentcarerp 연동 중이면 차량 정보를 불러와 채웁니다.</p>
+<p class="hint" style="margin:0">이미 등록된 번호면 그 차량이 열립니다.</p>
 <p class="error-msg" id="rpErr" style="margin:0"></p>
 <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-sm" type="button" id="rpCancel">취소</button><button class="btn btn-red btn-sm" type="button" id="rpGo">등록</button></div></div>`;
   document.body.append(wrap);
@@ -862,8 +862,8 @@ ${rowNote ? `<p class="hint" style="margin:0;padding:10px 16px">${esc(rowNote)}<
 // ── 단기 차종 · 요금 · 보험 · 임시 차량 ─────────────
 PAGES.short = async () => {
   const s = await api('/api/admin/settings');
-  main.innerHTML = `<div class="a-title"><div><h1>단기 차종 · 요금 · 보험</h1><p class="desc">차종별 일요금과 대표 이미지(현대 · 기아)를 관리합니다. 예약 가능한 대수는 ${s.erpEnabled ? 'rentcarerp 배차 일정에서 자동으로' : '아래 임시 차량 목록으로'} 계산됩니다.</p></div></div>
-<div id="models"></div>${s.erpEnabled ? '<div id="rules"></div>' : ''}<div id="peaks"></div><div id="ins"></div>${s.erpEnabled ? '' : '<div id="fleet"></div>'}`;
+  main.innerHTML = `<div class="a-title"><div><h1>단기 차종 · 요금 · 보험</h1><p class="desc">차종별 일요금과 대표 이미지(현대 · 기아)를 관리합니다. '사용'을 켠 차종은 날짜와 상관없이 항상 예약을 받습니다 (잔여 대수 계산 없음). 예약이 들어오면 배차를 확인해 고객에게 확정 안내해 주세요.</p></div></div>
+<div id="models"></div><div id="peaks"></div><div id="ins"></div>`;
   await listEditor({
     target: '#models', endpoint: 'short-models', title: '단기 차종 · 대여기간별 1일 요금', desc: '기간 = 반납일 - 대여일(날짜 기준). 반납 시각이 대여 시각보다 늦으면 넘는 시간(최대 10시간)마다 1일 요금의 10%를 더합니다. 기간에 토·일요일이 있으면 주말 추가(건당 한 번), 성수기 기간이면 아래 할증률을 더합니다. 일수별 요금표를 넣은 차종은 대여 일수 칸의 총액이 그대로 대여료입니다 (예: 50000,100000,143000,… → 3일 = 143,000원). 30일을 넘으면 마지막 칸 총액 + 1일 평균 × 넘는 일수. 요금표가 비어 있으면 4구간 요금: 대여 일수 × 해당 구간 1일 요금. 단, 7일 이상은 6일까지 5~6일 요금 × 6일 + 7일째부터 7일 이상 요금 × 남은 일수 (예: 10일 = 5~6일 요금 × 6 + 7일 요금 × 4). 비워둔 구간은 앞 구간 요금 사용. 대표 이미지는 같은 차종의 모든 단기 차량에 공통으로 표시되며, 없으면 차급별 기본 그림이 나옵니다.',
     columns: [
@@ -876,15 +876,6 @@ PAGES.short = async () => {
       { key: 'features', label: '주요 옵션', type: 'textarea', w: 180 }, { key: 'erp_code', label: 'ERP 차종코드', w: 100 }, { key: 'active', label: '사용', type: 'check' },
     ],
     blank: { maker: '기아', name: '새 차종', class: '준중형', fuel: '', seats: 5, day_rate: 0, active: 0 },
-  });
-  if (s.erpEnabled) await listEditor({
-    target: '#rules', endpoint: 'erp-vehicle-rules', title: '단기 차량 예외 (차량번호별)', orderable: false,
-    desc: 'ERP 차량 중 홈페이지 단기 · 주단위 · 월렌트 목록에 맞게 따로 지정할 차량입니다. 인승: ERP 에 인승 정보가 없을 때 지정 (예: 쏘렌토 6인승 → 6, ERP 차종코드 SORENTO_6S 차종에 담김). 숨김: 장기로 나간 차처럼 단기 예약에 보이면 안 되는 차량.',
-    columns: [
-      { key: 'plate', label: '차량번호', w: 120 }, { key: 'seats', label: '인승 (0=ERP 값)', type: 'number', w: 80 },
-      { key: 'hidden', label: '단기 목록에서 숨김', type: 'check' }, { key: 'memo', label: '메모', w: 200 }, { key: 'active', label: '사용', type: 'check' },
-    ],
-    blank: { plate: '', seats: 0, hidden: 0, memo: '', active: 1 },
   });
   await listEditor({
     target: '#peaks', endpoint: 'short-peaks', title: '성수기 · 준성수기 할증', orderable: false,
@@ -900,15 +891,6 @@ PAGES.short = async () => {
     columns: [{ key: 'name', label: '보험 이름', w: 240 }, { key: 'per_day', label: '1일 요금', type: 'number', w: 100 }, { key: 'flat_fee', label: '정액 (건당)', type: 'number', w: 100 }, { key: 'active', label: '사용', type: 'check' }],
     blank: { name: '새 보험', per_day: 0, flat_fee: 0, active: 0 },
   });
-  if (!s.erpEnabled) {
-    const { items: models } = await api('/api/admin/short-models');
-    await listEditor({
-      target: '#fleet', endpoint: 'short-vehicles', title: '단기 차량 (임시 목록)', orderable: false,
-      desc: 'rentcarerp 연동 전까지 사용하는 목록입니다. 차종별로 등록한 대수만큼 예약을 받고, 기간이 겹치는 예약만큼 줄어듭니다.',
-      columns: [{ key: 'model_id', label: '차종', type: 'select', options: models.map((m) => [m.id, m.name]) }, { key: 'plate', label: '차량번호', w: 120 }, { key: 'year', label: '연식', type: 'number', w: 70 }, { key: 'active', label: '운영', type: 'check' }],
-      blank: { model_id: models[0] ? models[0].id : 0, plate: '', active: 1 },
-    });
-  }
 };
 
 // ── 단기 예약 장소 ─────────────────────────────────

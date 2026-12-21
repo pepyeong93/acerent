@@ -51,8 +51,8 @@
     // 보내는 주소: Email Routing 을 켠 도메인의 주소여야 함 — acerentcar.co.kr 은 다우오피스 메일(MX)이 있어 Email Routing 을 켜지 않고 onlycartalk.com 주소로 보냄
     "MAIL_FROM": "noti@onlycartalk.com",
     "MAIL_FROM_NAME": "에이스렌터카 홈페이지",
-    // rentcarerp 연동: 비워두면 관리자 화면의 '단기 차량(임시)' 목록으로 동작
-    "ERP_API_BASE": "https://rentcarerp.com",
+    // rentcarerp 연동: 2026-12-21 끊음 (비워두면 ERP 호출 없음 · 단기 차종은 항상 예약 가능)
+    "ERP_API_BASE": "",
     // 게시판 광고 차단 — 비워두면 꺼진 채로 동작 (src/lib/guard.js)
     //   Turnstile 사람 확인: 대시보드 Turnstile 에서 위젯을 만들고 사이트 키를 여기에, 비밀 키는 TURNSTILE_SECRET 비밀값으로
     "TURNSTILE_SITE_KEY": "",
