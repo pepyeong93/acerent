@@ -134,7 +134,7 @@ let spanMs = Math.max(dtMs(initTo) - dtMs(initFrom), 0) || (daysMode || 1) * DAY
 const syncTo = (fromChanged) => {
   const f = dtMs($('#from').value), t = dtMs($('#to').value);
   if (Number.isNaN(f)) return;
-  if (fromChanged || Number.isNaN(t) || t <= f) $('#to').value = msDt(f + (fromChanged ? spanMs : (daysMode || 1) * DAY));
+  if (fromChanged || Number.isNaN(t) || t <= f) $('#to').value = msDt(f + (fromChanged ? spanMs : (daysMode || Math.max(1, (site && site.shortMinDays) || 1)) * DAY));
   $('#to').min = msDt(f + 1800000);
   spanMs = dtMs($('#to').value) - f;
 };
@@ -144,9 +144,34 @@ $('#to').addEventListener('change', () => syncTo(false));
 ['loc', 'from', 'to'].forEach((id) => $('#' + id).addEventListener('change', () => { clearTimeout(timer); timer = setTimeout(search, 150); }));
 $('#searchForm').addEventListener('submit', (e) => { e.preventDefault(); search(); });
 
+// 최소 대여일(관리자 설정) 미만이면 조회하지 않고 안내 + '○일로 보기' · 전화 (서버도 같은 검사)
+const minDays = Math.max(1, (site && site.shortMinDays) || 1);
+const dateGap = (f, t) => Math.round((Date.parse(t.slice(0, 10)) - Date.parse(f.slice(0, 10))) / 86400000);
+function tooShort(from, to) {
+  if (dateGap(from, to) >= minDays || dtMs(to) <= dtMs(from)) return false;
+  prefetch = null;
+  st.models = []; st.upcoming = []; st.modelId = null;
+  promo();
+  $('#period').textContent = '-';
+  $('#soldOut').innerHTML = '';
+  $('#classTabs').innerHTML = '';
+  $('#carList').innerHTML = `<div class="empty" style="display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center">
+<p style="margin:0">온라인 예약은 <strong>${minDays}일 이상</strong>부터 가능합니다.<br>짧은 대여는 전화로 문의해 주세요.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button type="button" class="btn btn-red" id="toMin" style="height:42px">${minDays}일로 다시 보기</button><a class="btn" href="tel:16448891" style="height:42px;display:inline-flex;align-items:center">전화 1644-8891</a></div></div>`;
+  $('#toMin').addEventListener('click', () => {
+    $('#to').value = msDt(dtMs($('#from').value) + minDays * DAY);
+    syncTo(false);
+    search();
+  });
+  trackFunnel('empty', `[min${minDays}] ${dateGap(from, to)}일 조회`);
+  summary();
+  return true;
+}
+
 async function search() {
   const from = $('#from').value, to = $('#to').value;
   if (!from || !to) return;
+  if (tooShort(from, to)) return;
   $('#carList').innerHTML = '<p class="loading">예약 가능한 차량을 확인하고 있습니다…</p>';
   searchSum();
   try {

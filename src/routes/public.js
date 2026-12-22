@@ -28,6 +28,14 @@ async function availableSafe(env, args) {
   }
 }
 
+// 단기 최소 대여일: 관리자 '회사 정보'의 short_min_days (비우면 1 = 제한 없음)
+const minDaysOf = (s) => Math.max(1, Math.min(30, parseInt(s.short_min_days, 10) || 1));
+const tooShortMsg = (n) => `온라인 예약은 ${n}일 이상부터 가능합니다. 짧은 대여는 1644-8891로 문의해 주세요.`;
+async function checkMinDays(env, days) {
+  const n = minDaysOf(await getSettings(env.DB));
+  if (days < n) throw bad(tooShortMsg(n));
+}
+
 const img = (key) => (key ? (key.startsWith('/') ? key : `/img/${key}`) : '');
 
 // 단기 성수기 · 준성수기 기간 (관리자 '단기 차종 · 요금'에서 관리)
@@ -54,6 +62,8 @@ export function registerPublic(r) {
       bizNo: s.company_biz_no,
       ceo: s.company_ceo,
       driverNote: s.short_min_age_note,
+      // 단기 온라인 예약 최소 대여일 (2026-12-22 사장님: 하루짜리는 도움이 안 돼 취소 → 2일 이상만 온라인 접수, 짧은 대여는 전화)
+      shortMinDays: minDaysOf(s),
       banners: banners.results.map((b) => ({ ...b, image: img(b.image_key) })),
       locations: locations.results,
       insurance: insurance.results,
@@ -74,6 +84,7 @@ export function registerPublic(r) {
     const period = rentalPeriod(from, to);
     if (!period) throw bad('반납 일시는 대여 일시보다 뒤여야 합니다.');
     const { days, hours } = period;
+    await checkMinDays(env, days);
     const [{ counts }, peaks, loc] = await Promise.all([
       availableSafe(env, { from, to, locationId }),
       loadPeaks(env.DB),
@@ -176,6 +187,7 @@ export function registerPublic(r) {
     const period = rentalPeriod(from, to);
     if (!period) throw bad('반납 일시는 대여 일시보다 뒤여야 합니다.');
     const { days, hours } = period;
+    await checkMinDays(env, days);
 
     const loc = await env.DB.prepare('SELECT * FROM locations WHERE id = ? AND active = 1').bind(int(b.locationId)).first();
     if (!loc) throw bad('대여 장소를 다시 선택해 주세요.');
