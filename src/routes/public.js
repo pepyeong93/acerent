@@ -319,6 +319,8 @@ export function registerPublic(r) {
         status: v.status, avail_note: v.avail_note, photo: img(firstPhoto.get(v.id)), pricing: pricingOf(v.pricing),
         bases: prices.results.filter((p) => p.vehicle_id === v.id).map((p) => ({ term: p.term, monthly: p.monthly })),
         mainPlan: v.price_mode === 'quote' ? usedMain(v) : (({ id, vehicle_id, is_main, sort, ...x }) => x)(plans.results.find((p) => p.vehicle_id === v.id) || {}),
+        // 카드의 기간별 금액 표용 (견적형은 mainPlan 만)
+        plans: v.price_mode === 'quote' ? [] : plans.results.filter((p) => p.vehicle_id === v.id).map((p) => ({ product: p.product || '', deposit: p.deposit, term: p.term, monthly: p.monthly, km_year: p.km_year, is_main: p.is_main })),
         price_mode: v.price_mode,
         maker: v.maker, model_group: v.model_group,
       })),

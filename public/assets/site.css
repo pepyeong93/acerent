@@ -38,6 +38,8 @@ h1, h2, h3 { margin: 0; line-height: 1.35; }
 .gnb { display: flex; gap: 40px; flex-wrap: wrap; font-size: 17px; font-weight: 700; }
 .gnb a { padding: 28px 0 25px; border-bottom: 3px solid transparent; }
 .gnb a.on { color: var(--red); border-bottom-color: var(--red); }
+.gnb-2 { position: relative; }
+.gnb-2 small { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); font-size: 12px; line-height: 1.2; font-weight: 400; color: var(--gray); white-space: nowrap; }
 .tel { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
 .tel span { font-size: 12px; color: var(--gray); }
 .tel strong { font-size: 24px; color: var(--red); letter-spacing: 0; }
@@ -77,6 +79,7 @@ h1, h2, h3 { margin: 0; line-height: 1.35; }
   .gnb.open { display: flex; }
   .gnb a { padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
   .gnb a.on { border-bottom-color: var(--line-soft); }
+  .gnb-2 small { position: static; display: block; transform: none; font-size: 13px; }
 }
 
 /* 페이지 머리 */

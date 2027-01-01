@@ -493,7 +493,7 @@ PAGES.long = async (arg) => {
 <div id="detail"></div>`;
   $('#newCar').addEventListener('click', registerByPlate);
   $$('tr[data-id]').forEach((tr) => tr.addEventListener('click', () => (location.hash = '#long/' + tr.dataset.id)));
-  // 노출 ON/OFF 스위치: 누르면 바로 홈페이지 중고장기렌트 목록에 반영
+  // 노출 ON/OFF 스위치: 누르면 바로 홈페이지 장기렌트 목록에 반영
   $$('[data-vis]').forEach((b) => b.addEventListener('click', async (e) => {
     e.stopPropagation();
     const v = items.find((x) => x.id === +b.dataset.vis);
@@ -664,7 +664,7 @@ ${inp('t_dedNote', t.dedNote, '예: 수입차 및 렌트비 100만원 이상 차
 <label class="field">사고 이력 요약${inp('v_accident', v.accident, '무사고')}</label>
 <label class="field">차량 현 위치 · 인수${inp('v_pickup', v.pickup, '본점 · 탁송 가능')}</label>
 <label class="field">출고 안내${inp('v_avail_note', v.avail_note, '예: 11월 중순 반납 예정')}</label>
-<label class="field">구분 (노출 페이지)<select class="select" id="v_kind">${opts([['used', '중고 — 중고장기렌트'], ['new', '신차 — 신차장기렌트 즉시출고']], v.kind === 'new' ? 'new' : 'used')}</select></label>
+<label class="field">구분<select class="select" id="v_kind">${opts([['used', '중고차'], ['new', '신차 (즉시출고)']], v.kind === 'new' ? 'new' : 'used')}</select></label>
 <label class="field">차량번호 고객 공개<select class="select" id="v_show_plate">${opts([[0, '숨김'], [1, '공개']], v.show_plate ? 1 : 0)}</select></label>
 </div>
 <label class="field" style="margin-top:10px">사양 설명<textarea class="textarea" id="v_spec_text" rows="3">${esc(v.spec_text || '')}</textarea></label>

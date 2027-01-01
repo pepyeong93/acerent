@@ -1,6 +1,7 @@
 import { api, $, $$, esc, won, initLayout, setBusy, classImage, trackConversion } from './common.js';
 import { quote, rateAmount, describe } from './longcalc.js';
 import { OPTION_GROUPS, termRows } from './longopts.js';
+import { shareText, copyText, isLow } from './carlist.js';
 
 initLayout(); // 회사 정보(전화번호 등)는 기다리지 않고 따로 채움 — 본문 데이터를 바로 불러오도록
 const qs = new URLSearchParams(location.search);
@@ -26,30 +27,15 @@ const cv = v.car_value || 0;
 root.innerHTML = '';
 root.append($('#carTpl').content.cloneNode(true));
 document.title = `${v.name} ${v.kind === 'new' ? '신차' : ''}장기렌트 | 에이스렌터카`;
-if (v.kind === 'new') {
-  // 신차 즉시출고 차량: 상단 메뉴 강조 · 경로를 신차장기렌트로
-  $$('.gnb a[href="/long.html"].on').forEach((a) => { a.classList.remove('on'); a.removeAttribute('aria-current'); });
-  $$('.gnb a[href="/newcar.html"]').forEach((a) => { a.classList.add('on'); a.setAttribute('aria-current', 'page'); });
-  $$('.crumb a[href="/long.html"]').forEach((a) => { a.href = '/newcar.html'; a.textContent = '신차장기렌트'; });
-}
 const km = (n) => won(n) + 'km';
 const W = (n) => won(n) + '원';
 
 // ── 머리 ──
 const ST = { available: v.badge || '즉시출고', soon: '출고 예정', reserved: '상담 진행 중' };
 $('#vName').textContent = v.name;
-$('#vSt').textContent = ST[v.status] || v.badge || '';
-$('#vSt').classList.toggle('soon', v.status !== 'available');
-$('#vMeta').textContent = [v.class, v.year ? v.year + '년식' : '', km(v.km), v.fuel, v.avail_note].filter(Boolean).join(' · ');
+$('#vSt').textContent = `${v.kind === 'new' ? '신차' : '중고'} · ${ST[v.status] || v.badge || ''}`;
+$('#vMeta').textContent = [v.year ? v.year + '년식' : '', km(v.km), v.fuel, v.plate, v.avail_note].filter(Boolean).join(', ');
 $('#vPrice').innerHTML = cv ? `현재 차량가격<strong>${W(cv)}</strong>` : '';
-
-// ── 탭 ──
-$$('[data-tab]').forEach((b) =>
-  b.addEventListener('click', () => {
-    $$('[data-tab]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', String(x === b)); });
-    $$('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== b.dataset.tab));
-  })
-);
 
 // ── 사진 ──
 const showPhoto = (i) => {
@@ -73,13 +59,9 @@ $('#kvMain').innerHTML = kv([
   ['모델 연도', v.year || ''],
   ['주행거리', km(v.km)],
   ['배기량', v.displacement ? won(v.displacement) + 'cc' : ''],
-]);
-$('#kvMore').innerHTML = kv([
   ['연료', v.fuel], ['승차 인원', v.seats ? v.seats + '인승' : ''], ['외장 색상', v.color], ['내장 색상', v.int_color],
   ['사고 이력', v.accident], ['인수', v.pickup], ['주요 옵션', v.options],
 ]);
-if (!$('#kvMore').innerHTML) $('#moreBtn').remove();
-else $('#moreBtn').addEventListener('click', (e) => { const m = $('#kvMore'); m.hidden = !m.hidden; e.target.textContent = m.hidden ? '더 보기' : '접기'; });
 
 // ── 추가 옵션 ──
 const addTotal = v.added_options.reduce((s, o) => s + (o.price || 0), 0);
@@ -163,21 +145,28 @@ if (P.maintAddFee > 0) {
 
 // ── 이용금액 줄 고르기 (PLAN) ──
 const man = (n) => (n >= 10000 && n % 10000 === 0 ? won(n / 10000) + '만원' : n ? W(n) : '없음');
-const HASPROD = plans.some((p) => p.product);
+const PRODS = [...new Set(plans.map((p) => p.product || ''))];
 const planLabel = (p) => `${p.product ? p.product + ' · ' : ''}${p.term}개월 · 보증금 ${p.deposit ? man(p.deposit) : '없음'}${p.km_year ? ' · 연 ' + (p.km_year / 10000) + '만km' : ''}`;
-const curPlan = () => plans.find((p) => p.id === st.planId) || plans.find((p) => p.is_main) || plans[0];
+// 저신용상품으로 들어온 경우(&p=low) 저신용상품의 가장 긴 기간을 먼저 고름
+const lowPlan = qs.get('p') === 'low' ? plans.filter((p) => isLow(p.product)).sort((a, b) => b.term - a.term)[0] : null;
+const curPlan = () => plans.find((p) => p.id === st.planId) || lowPlan || plans.find((p) => p.is_main) || plans[0];
 function drawPlans() {
-  const th = document.querySelector('#secPlans thead tr');
-  if (HASPROD && th && !th.querySelector('.th-prod')) th.children[0].insertAdjacentHTML('afterend', '<th scope="col" class="th-prod">상품</th>');
   const cp = curPlan();
-  $('#planRows').innerHTML = plans
-    .map((p) => `<tr class="${p.id === cp.id ? 'on' : ''} ${p.is_main ? 'main' : ''}" data-p="${p.id}"><td><input type="radio" name="plan" ${p.id === cp.id ? 'checked' : ''} aria-label="${esc(planLabel(p))}"></td>${HASPROD ? `<td style="font-weight:700">${esc(p.product || '-')}</td>` : ''}<td>${p.term}개월</td><td>${p.deposit ? man(p.deposit) : '없음'}</td><td>${p.km_year ? '연 ' + won(p.km_year) + 'km' : '-'}</td><td style="text-align:right;font-weight:700">${adjRow(p).month !== p.monthly ? `<s class="muted small" style="font-weight:400">${W(p.monthly)}</s> ` : ''}${W(adjRow(p).month)}</td><td style="text-align:right">${p.buyout ? man(p.buyout) : '-'}</td></tr>`)
+  // 상품이 둘 이상이면(일반상품 · 저신용상품) 단추로 나눠 보여 줌
+  $('#prodSeg').hidden = PRODS.length < 2;
+  $('#prodSeg').innerHTML = PRODS.map((x, i) => `<button type="button" class="${x === (cp.product || '') ? 'on' : ''}" aria-pressed="${x === (cp.product || '')}" data-prod="${i}">${esc(x || '기본')}</button>`).join('');
+  $$('#prodSeg button').forEach((b) => b.addEventListener('click', () => {
+    const list = plans.filter((p) => (p.product || '') === PRODS[+b.dataset.prod]);
+    st.planId = (list.find((p) => p.term === curPlan().term) || list.reduce((a, b) => (b.term > a.term ? b : a))).id;
+    update();
+  }));
+  const shown = plans.filter((p) => (p.product || '') === (cp.product || '')).sort((a, b) => a.term - b.term);
+  $('#planRows').innerHTML = shown
+    .map((p) => `<tr class="${p.id === cp.id ? 'on' : ''}" data-p="${p.id}"><td><label><input type="radio" name="plan" ${p.id === cp.id ? 'checked' : ''} aria-label="${esc(planLabel(p))}">${p.term}개월</label></td><td>${adjRow(p).dep ? W(adjRow(p).dep) : '없음'}</td><td><strong>${W(adjRow(p).month)}</strong></td></tr>`)
     .join('');
-  $$('#planRows tr').forEach((tr) => tr.addEventListener('click', () => { st.planId = +tr.dataset.p; update(); }));
-  $('#terms').innerHTML = plans
-    .map((p) => `<li><button type="button" class="${p.id === cp.id ? 'on' : ''}" aria-pressed="${p.id === cp.id}" data-pp="${p.id}"><span style="text-align:left;font-size:14px">${p.product ? `<span class="small" style="font-weight:700">${esc(p.product)}</span><br>` : ''}${p.term}개월<br><span class="small muted">보증금 ${adjRow(p).dep ? man(adjRow(p).dep) : '없음'}</span></span><strong>${won(adjRow(p).month)}원</strong></button></li>`)
-    .join('');
-  $$('#terms button').forEach((b) => b.addEventListener('click', () => { st.planId = +b.dataset.pp; update(); }));
+  $$('#planRows tr').forEach((tr) => tr.addEventListener('click', () => { if (st.planId !== +tr.dataset.p) { st.planId = +tr.dataset.p; update(); $('#planRows .on input').focus(); } }));
+  const kmYear = cp.km_year ? `연 ${km(cp.km_year)} 기준` : v.km_note;
+  $('#planNote').textContent = ['부가세, 보험료, 자동차세 포함', kmYear, cp.buyout ? `만기 인수가 ${man(cp.buyout)}` : ''].filter(Boolean).join(', ');
 }
 // 보증금 추가 · 선납금 (서버에서 줄마다 다시 계산)
 const A = { dep: null, pre: 0, depC: false, preC: false, res: null, seq: 0 };
@@ -217,6 +206,7 @@ function calcPlan() {
   st.planId = p.id;
   const r = adjRow(p);
   adjChips(p);
+  $('.sum').hidden = !r.depDeduct && !r.preDeduct; // 조정했을 때만 계산 내역 표시
   $('.sum').innerHTML = `<div><span class="muted">약정운행거리</span><span>${p.km_year ? '연 ' + km(p.km_year) : '-'}</span></div>
 <div><span class="muted">보증금</span><span>${r.dep ? man(r.dep) : '없음'}</span></div>
 <div><span class="muted">선납금</span><span>${r.pre ? man(r.pre) : '없음'}</span></div>
@@ -225,8 +215,6 @@ ${r.depDeduct ? `<div><span class="muted">보증금 추가 할인</span><span>-$
 ${r.preDeduct ? `<div><span class="muted">월 선납금 차감</span><span>-${W(r.preDeduct)}</span></div>` : ''}
 ${p.buyout ? `<div><span class="muted">만기 인수가</span><span>${man(p.buyout)}</span></div>` : ''}
 <div class="big"><span>${p.term}개월 월 렌트료</span><strong>${W(r.month)}</strong></div>`;
-  $('#mTerm').textContent = `${p.term}개월 · 부가세 포함`;
-  $('#mMonthly').textContent = W(r.month);
   $('#applyCond').textContent = `${p.term}개월 · 보증금 ${r.dep ? man(r.dep) : '없음'} · 선납금 ${r.pre ? man(r.pre) : '없음'}${p.km_year ? ' · 연 ' + (p.km_year / 10000) + '만km' : ''}` + (p.buyout ? ` · 만기 인수가 ${man(p.buyout)}` : '');
   $('#applyMonthly').textContent = W(r.month) + ' (부가세 포함)';
   $('#applyBtn').textContent = `${p.term}개월 · 월 ${won(r.month)}원 신청`;
@@ -260,8 +248,6 @@ function calc() {
   const has = Q.rows.length > 0;
   $('#sTerm').textContent = has ? `${s.term}개월 월 대여료` : '월 대여료';
   $('#sMonthly').textContent = has ? W(Q.monthly) : '상담';
-  $('#mTerm').textContent = has ? `${s.term}개월 · 부가세 포함` : '월 대여료';
-  $('#mMonthly').textContent = has ? W(Q.monthly) : '상담';
   $('#applyCond').textContent = has ? `${s.term}개월 · 보증금 ${s.dep ? W(s.dep) : '없음'} · 선납금 ${s.pre ? W(s.pre) : '없음'} · ${describe(P, s)}` : '상담 후 결정';
   $('#applyMonthly').textContent = has ? W(Q.monthly) + ' (부가세 포함)' : '상담';
   $('#applyBtn').textContent = has ? `${s.term}개월 · 월 ${won(Q.monthly)}원 신청` : '상담 신청';
@@ -315,8 +301,6 @@ ${row.preDeduct ? `<div><span class="muted">월 선납금 차감</span><span>-${
 <div><span class="muted">자차 보험</span><span>${r.self ? '포함' : '불포함'}</span></div>
 <div><span class="muted">만기 인수가</span><span>${W(row.buyout)}</span></div>
 <div class="big"><span>${row.term}개월 최종 렌트료</span><strong>${W(row.month)}</strong></div>`;
-  $('#mTerm').textContent = `${row.term}개월 · 부가세 포함`;
-  $('#mMonthly').textContent = W(row.month);
   $('#applyCond').textContent = `${row.term}개월 · 연 ${won(U.km)}km · 보증금 ${r.dep ? W(r.dep) : '없음'} · 선납금 ${r.pre ? W(r.pre) : '없음'} · 자차 ${r.self ? '포함' : '불포함'} · 만기 인수가 ${W(row.buyout)}`;
   $('#applyMonthly').textContent = W(row.month) + ' (부가세 포함)';
   $('#applyBtn').textContent = `${row.term}개월 · 월 ${won(row.month)}원 신청`;
@@ -341,7 +325,9 @@ function update() {
 if (PLAN || USED) {
   $$('.sec.fx').forEach((x) => (x.hidden = true));
   $$('.sec.pl').forEach((x) => (x.hidden = false));
-  if (USED) { $('#secPlans').hidden = true; $('#secAdj').hidden = true; $('#secUsed').hidden = false; $('#goApply').textContent = '이 견적으로 신청'; }
+  $('#secPlans').hidden = !PLAN;
+  $('#secAdj').hidden = !PLAN;
+  if (USED) $('#secUsed').hidden = false;
   if (!v.added_options.length) $('#secOpts').hidden = true; // 가격 붙은 추가 옵션이 없으면 숨김 (옵션은 '차량 옵션'에 표시)
   const tr = termRows(v.terms || {});
   const dl = (rows) => rows.map(([k, val]) => `<div><dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`).join('');
@@ -359,19 +345,22 @@ if (PLAN || USED) {
 }
 update();
 
-// ── 사양 · 이용이력 · 사고수리 ──
-$('#specBody').innerHTML =
-  (v.spec_text ? `<p class="pre">${esc(v.spec_text)}</p>` : '') +
-  (v.options ? `<strong style="font-size:14px">주요 옵션</strong><p class="pre">${esc(v.options)}</p>` : '') ||
-  '<p class="muted" style="margin:0">사양 정보를 준비 중입니다. 전화로 문의해 주세요.</p>';
-$('#usageBody').innerHTML = v.usage_history.length
-  ? `<table class="htable"><thead><tr><th scope="col">구분</th><th scope="col">기간</th><th scope="col">이용자</th></tr></thead><tbody>${v.usage_history.map((u) => `<tr><td>${esc(u.kind)}</td><td>${esc(u.period)}</td><td>${esc(u.user)}</td></tr>`).join('')}</tbody></table>`
-  : '<p class="muted" style="margin:0">등록된 이용이력이 없습니다.</p>';
-$('#repairBody').innerHTML =
-  (v.accident ? `<p style="margin:0;font-weight:700">${esc(v.accident)}</p>` : '') +
-  (v.repair_history.length
-    ? `<table class="htable"><thead><tr><th scope="col">일자</th><th scope="col">수리 내용</th><th scope="col" style="text-align:right">수리비</th></tr></thead><tbody>${v.repair_history.map((r) => `<tr><td style="white-space:nowrap">${esc(r.date)}</td><td>${esc(r.detail)}</td><td style="text-align:right;white-space:nowrap">${r.cost ? W(r.cost) : '-'}</td></tr>`).join('')}</tbody></table>`
-    : '<p class="muted" style="margin:0">등록된 사고 수리 내역이 없습니다.</p>');
+// ── 사양 · 이용이력 · 사고수리 (등록된 내용이 있을 때만) ──
+if (v.spec_text) { $('#secSpec').hidden = false; $('#specBody').innerHTML = `<p class="pre">${esc(v.spec_text)}</p>`; }
+if (v.usage_history.length) {
+  $('#secUsage').hidden = false;
+  $('#usageBody').innerHTML = `<table class="htable"><thead><tr><th scope="col">구분</th><th scope="col">기간</th><th scope="col">이용자</th></tr></thead><tbody>${v.usage_history.map((u) => `<tr><td>${esc(u.kind)}</td><td>${esc(u.period)}</td><td>${esc(u.user)}</td></tr>`).join('')}</tbody></table>`;
+}
+if (v.repair_history.length) {
+  $('#secRepair').hidden = false;
+  $('#repairBody').innerHTML = `<table class="htable"><thead><tr><th scope="col">일자</th><th scope="col">수리 내용</th><th scope="col" style="text-align:right">수리비</th></tr></thead><tbody>${v.repair_history.map((r) => `<tr><td style="white-space:nowrap">${esc(r.date)}</td><td>${esc(r.detail)}</td><td style="text-align:right;white-space:nowrap">${r.cost ? W(r.cost) : '-'}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ── 금액과 링크 복사 (카톡으로 보낼 문구) ──
+$('#shareBtn').addEventListener('click', (e) => {
+  const rows = PLAN ? plans.filter((p) => p.product === curPlan().product) : USED ? U.res.rows.map((x) => ({ term: x.term, monthly: x.month, deposit: U.res.dep, km_year: U.km })) : Q.rows.map((x) => ({ term: x.term, monthly: x.monthly, deposit: Q.sel.dep, km_year: Q.sel.km }));
+  copyText(e.currentTarget, shareText(PLAN && isLow(curPlan().product) ? { ...v, from: v.kind, kind: 'low' } : v, rows));
+});
 
 // ── 신청 ──
 $$('[data-type]').forEach((b) =>
@@ -379,7 +368,7 @@ $$('[data-type]').forEach((b) =>
     st.type = b.dataset.type;
     $$('[data-type]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); });
     $$('.corp-only').forEach((r) => (r.hidden = st.type !== 'corp'));
-    $('#aNameLabel').textContent = st.type === 'corp' ? '담당자 이름' : '이름';
+    $('#aNameLabel').textContent = $('#applyForm').elements.name.placeholder = st.type === 'corp' ? '담당자 이름' : '이름';
   })
 );
 
@@ -402,7 +391,7 @@ $('#applyBtn').addEventListener('click', async () => {
         wishDate: f.wishDate.value, request: f.request.value, website: f.website.value, agree: true, marketing: f.marketing.checked,
       },
     });
-    trackConversion('apply'); // 네이버 광고 전환: 중고장기렌트 신청
+    trackConversion('apply'); // 네이버 광고 전환: 장기렌트 신청
     root.innerHTML = `<div style="max-width:760px;margin:0 auto;width:100%;padding:24px 0">
 <div class="done-box"><h2>렌트 신청이 접수되었습니다.</h2>
 <p style="margin:0;font-size:15px;line-height:1.8;color:#444">신청번호 <strong class="red">${esc(r.no)}</strong><br>담당자가 심사 후 1영업일 안에 연락드립니다.</p></div>
@@ -413,7 +402,7 @@ $('#applyBtn').addEventListener('click', async () => {
 <tr><th scope="row">선납금</th><td>${W(r.prepayAmt)}</td></tr>
 <tr><th scope="row">월 대여료</th><td style="font-weight:700;color:var(--red)">${r.monthly ? W(r.monthly) + ' (부가세 포함)' : '상담'}</td></tr>
 </tbody></table>
-<div style="display:flex;justify-content:center;gap:10px;margin-top:22px"><a class="btn btn-lg" href="${v.kind === 'new' ? '/newcar.html' : '/long.html'}">다른 차량 보기</a><a class="btn btn-black btn-lg" href="/">메인으로</a></div></div>`;
+<div style="display:flex;justify-content:center;gap:10px;margin-top:22px"><a class="btn btn-lg" href="/long.html">다른 차량 보기</a><a class="btn btn-black btn-lg" href="/">메인으로</a></div></div>`;
     scrollTo({ top: 0, behavior: 'smooth' });
   } catch (e) {
     err.textContent = e.message;

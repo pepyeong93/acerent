@@ -18,6 +18,7 @@ import { registerPay } from './routes/pay.js';
 import { adsScheduled } from './lib/adsEngine.js';
 import { serveImage } from './routes/upload.js';
 import { legacyRedirect, robotsTxt, sitemapXml } from './lib/legacy.js';
+import { carPage } from './lib/carpage.js';
 
 const router = new Router();
 registerPublic(router);
@@ -63,6 +64,7 @@ export default {
           },
         });
       }
+      if (url.pathname === '/car') return await carPage(env, request, url);
       if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
       const found = router.match(request.method, url.pathname);
